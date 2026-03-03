@@ -19,7 +19,7 @@ from django.urls import path, include
 
 urlpatterns = [
     path('admin/', admin.site.urls),
-    #path('health/', include('security.urls_health')),
+    path('health/', include('security.urls_health')),  # 건강 체크 엔드포인트
     path('api/users/', include('users.urls')),
     path('api/security/', include('security.urls')),
     #path('api/messenger/', include('messenger.urls')),

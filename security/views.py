@@ -5,6 +5,28 @@ from django.utils.timezone import now
 from .models import ApprovalRequest, AuditLog
 from .utils import record_audit_log
 
+
+class AuditLogListView(views.APIView):
+    permission_classes = [permissions.IsAdminUser] # 오직 관리자만 접근 가능
+
+    def get(self, request):
+        # 최근 로그 100개를 가져옵니다.
+        logs = AuditLog.objects.select_related('user').all()[:100]
+        
+        # UI 팀이 요구하는 JSON 형식으로 변환
+        data = [{
+            "id": log.id,
+            "user": log.user.username if log.user else "Anonymous",
+            "action": log.action,
+            "level": log.level,
+            "ip_address": log.ip_address,
+            "device_id": log.device_id,
+            "details": log.details,
+            "created_at": log.created_at.strftime("%Y-%m-%d %H:%M:%S")
+        } for log in logs]
+        
+        return Response({"status": "success", "data": data})
+
 class ApprovalRequestView(views.APIView):
     permission_classes = [permissions.IsAdminUser] # 관리자만 접근 가능
 
@@ -44,3 +66,24 @@ class ApprovalRequestView(views.APIView):
 
         return Response({"error": "잘못된 결정 코드입니다."}, status=status.HTTP_400_BAD_REQUEST)
 # Create your views here.
+from django.http import HttpResponse
+from django.db import connections
+from django.db.utils import OperationalError
+
+def health_check(request):
+    """
+    AWS ALB가 이 엔드포인트를 호출하여 앱의 건강 상태를 판단합니다.
+    """
+    try:
+        # 1. DB 연결 확인 (가장 가벼운 쿼리 실행)
+        db_conn = connections['default']
+        db_conn.cursor()
+    except OperationalError:
+        # DB 연결 실패 시 503 Service Unavailable 반환
+        return HttpResponse("Database Connection Error", status=503)
+    except Exception as e:
+        # 기타 예상치 못한 에러
+        return HttpResponse(f"Error: {str(e)}", status=500)
+
+    # 2. 모든 것이 정상일 때 200 OK
+    return HttpResponse("OK", status=200)
