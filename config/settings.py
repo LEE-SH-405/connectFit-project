@@ -48,7 +48,21 @@ INSTALLED_APPS = [
     'users', 
     'security',
     'messenger',
+    'drf_spectacular',
 ]
+
+REST_FRAMEWORK = {
+    # 이 부분이 핵심입니다! 반드시 아래 경로로 지정되어야 합니다.
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+# SPECTACULAR_SETTINGS도 잘 등록되어 있는지 확인하세요.
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'ConnectFit API Project',
+    'DESCRIPTION': '보안 메신저 백엔드 API 문서',
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+}
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -107,14 +121,19 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
-ALLOWED_INTERNAL_IPS = ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12']
-REST_FRAMEWORK = {
-    'DEFAULT_THROTTLE_RATES': {
-        'org_chart': '10/min',
-    }
-}
+ALLOWED_INTERNAL_IPS = ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', 'localhost']
+
+import socket
+try:
+    # 컨테이너 자신의 IP 대역을 신뢰할 수 있는 대역으로 추가
+    hostname, _, ips = socket.gethostbyname_ex(socket.gethostname())
+    ALLOWED_INTERNAL_IPS.extend([ip[:ip.rfind('.')] + '.1' for ip in ips]) # 게이트웨이 추가
+    ALLOWED_INTERNAL_IPS.append('172.16.0.0/12') # Docker 기본 대역
+except:
+    pass
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
+
 
 LANGUAGE_CODE = 'en-us'
 

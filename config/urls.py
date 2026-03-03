@@ -16,6 +16,7 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from drf_spectacular.views import SpectacularAPIView, SpectacularRedocView, SpectacularSwaggerView
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -23,4 +24,12 @@ urlpatterns = [
     path('api/users/', include('users.urls')),
     path('api/security/', include('security.urls')),
     #path('api/messenger/', include('messenger.urls')),
+    # 1. API 스키마 파일 다운로드 (JSON/YAML)
+    path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
+    
+    # 2. Swagger UI (웹에서 바로 확인 및 테스트 가능)
+    path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
+    
+    # 3. Redoc (문서 읽기에 더 최적화된 깔끔한 UI)
+    path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),
 ]

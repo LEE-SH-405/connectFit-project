@@ -1,13 +1,22 @@
-# Python/Django
+# Django
+*.log
+local_settings.py
+db.sqlite3
+db.sqlite3-journal
 __pycache__/
 *.py[cod]
-db.sqlite3
-media/
+*$py.class
 
-# Environments (가장 중요!)
+# Environments
 .env
+.venv
 venv/
-env/
+ENV/
+
+# Docker
+postgres_data/
+messenger_db/
 
 # OS
 .DS_Store
+Thumbs.db
