@@ -11,6 +11,6 @@ urlpatterns = [
     path('approvals/', views.ApprovalRequestView.as_view(), name='approvals'),
     # 특정 요청에 대한 승인/반려 처리
     path('approvals/<int:pk>/', views.ApprovalRequestView.as_view(), name='approval_detail'),
-    path('download-page/', TemplateView.as_view(template_name='security/download.html'), name='download_page'),
-    path('download-logs/', views.AuditLogDownloadView.as_view(), name='download_logs'),
+    path('dashboard/', views.SecurityDashboardView.as_view(), name='download_page'),
+    path('download-api/', views.AuditLogDownloadView.as_view(), name='download_logs'),
 ]

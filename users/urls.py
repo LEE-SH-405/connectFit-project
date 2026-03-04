@@ -4,12 +4,12 @@ from . import views
 app_name = 'users'
 
 urlpatterns = [
-    # 기기 등록 및 바인딩 프로세스 [cite: 8]
-    path('devices/register/', views.DeviceRegisterView.as_view(), name='device_register'),
+    # 1. 인사팀 전용: 사원 등록 API (기존 DeviceRegisterView 대체)
+    path('onboarding/', views.EmployeeOnboardingView.as_view(), name='employee_onboarding'),
     
-    # 조직도 조회 (Rate Limiting 적용 예정) [cite: 4]
-    #path('org-chart/', views.OrgChartView.as_view(), name='org_chart'),
+    # 2. 조직도 조회 API (Throttling 및 RBAC 적용 완료)
+    path('org-chart/', views.OrgChartView.as_view(), name='org_chart'),
     
-    # 사용자 프로필 및 권한 확인
-    #path('profile/', views.ProfileView.as_view(), name='profile'),
+    # 나중에 프로필 뷰가 완성되면 주석을 해제하세요.
+    # path('profile/', views.ProfileView.as_view(), name='profile'),
 ]

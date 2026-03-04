@@ -74,6 +74,14 @@
             <div class="menu-divider"></div>
             <div class="menu-title">게시판</div>
             <a href="{% url 'community:community_main' %}" class="nav-item {% block nav_board %}{% endblock %}"><i class="fas fa-list-ul"></i> 전체 글 보기</a>
+            {% if user.is_authenticated and user.is_staff %}
+                <div class="menu-divider"></div>
+                <div class="menu-title">보안 관리</div>
+                
+                <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security %}{% endblock %}">
+                    <i class="fas fa-shield-alt"></i> 보안 로그 확인
+                </a>
+            {% endif %}
         </div>
     </div>
 

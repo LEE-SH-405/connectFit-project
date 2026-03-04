@@ -88,3 +88,31 @@ class ApprovalRequest(models.Model):
         self.processed_at = now()
         self.save()
         # 여기서 실제 데이터 반영 로직(예: 유저 삭제 등)을 실행합니다.
+
+class AllowedIP(models.Model):
+    """
+    동적 IP 화이트리스트: 승인된 외근 IP 등을 관리
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='allowed_ips',
+        help_text="이 IP를 할당받은 사용자"
+    )
+    ip_address = models.GenericIPAddressField(help_text="승인된 IP 주소")
+    description = models.CharField(max_length=100, blank=True, help_text="예: 홍길동 사원 자택, OO 카페")
+    
+    # 보안팀 승인 전까지는 False 상태
+    is_active = models.BooleanField(default=False, help_text="보안팀 승인 여부")
+    
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="임시 허용 시 만료일")
+
+    class Meta:
+        db_table = 'security_allowed_ips'
+        unique_together = ('user', 'ip_address') # 동일 유저의 동일 IP 중복 방지
+        verbose_name = "허용 IP"
+        verbose_name_plural = "허용 IP 목록"
+
+    def __str__(self):
+        return f"{self.user.username} - {self.ip_address} ({'승인' if self.is_active else '대기'})"

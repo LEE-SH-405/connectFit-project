@@ -8,6 +8,8 @@ from .serializers import AuditLogSerializer, ApprovalRequestSerializer
 from .permissions import IsSecurityTeam, IsAuditTeam
 import csv
 from django.http import StreamingHttpResponse
+from django.db import transaction
+
 
 class AuditLogListView(views.APIView):
     permission_classes = [IsSecurityTeam | IsAuditTeam]
@@ -18,53 +20,52 @@ class AuditLogListView(views.APIView):
         serializer = AuditLogSerializer(logs, many=True)
         return Response({"status": "success", "data": serializer.data})
 
+from .registry import APPROVAL_HANDLERS # 핸들러 지도를 가져옵니다.
+
 class ApprovalRequestView(views.APIView):
     permission_classes = [IsSecurityTeam]
     serializer_class = ApprovalRequestSerializer
 
-    def get(self, request):
-        pending = ApprovalRequest.objects.filter(status='PENDING').exclude(maker=request.user)
-        serializer = ApprovalRequestSerializer(pending, many=True)
-        return Response(serializer.data)
-
-    # Swagger에서 POST 요청 시 보낼 데이터를 설명해줍니다.
-    @extend_schema(
-        request={
-            "application/json": {
-                "type": "object",
-                "properties": {
-                    "decision": {"type": "string", "description": "APPROVE 또는 REJECT"}
-                },
-                "required": ["decision"]
-            }
-        }
-    )
     def post(self, request, pk):
         try:
-            approval_req = ApprovalRequest.objects.get(pk=pk, status='PENDING')
+            with transaction.atomic():
+                # 1. 대상 요청 잠금 및 기본 검증
+                approval_req = ApprovalRequest.objects.select_for_update().get(pk=pk)
+                
+                if approval_req.status != 'PENDING':
+                    return Response({"error": "이미 처리된 요청입니다."}, status=400)
+                if approval_req.maker == request.user:
+                    return Response({"error": "본인 요청 직접 승인 불가"}, status=403)
+
+                # 2. 보안팀의 결정 (Bool)
+                # "decision" 대신 "is_approved"를 쓰면 더 유기적입니다.
+                is_approved = request.data.get('decision') == 'APPROVE'
+
+                # 3. [핵심] 등록된 핸들러 찾기
+                handler = APPROVAL_HANDLERS.get(approval_req.action_type)
+                
+                if not handler:
+                    return Response({"error": f"{approval_req.action_type}에 대응하는 로직이 없습니다."}, status=500)
+
+                # 4. 핸들러 실행 (B는 True/False만 받고 결과는 A, C가 처리)
+                success = handler(is_approved, approval_req.details)
+
+                if success:
+                    # 핸들러가 성공(True)을 반환했을 때만 상태를 저장합니다.
+                    approval_req.status = 'APPROVED' if is_approved else 'REJECTED'
+                    approval_req.checker = request.user
+                    approval_req.processed_at = now()
+                    approval_req.save()
+
+                    record_audit_log(request, f"{approval_req.status}_{approval_req.action_type}", level="INFO")
+                    return Response({"message": f"{'승인' if is_approved else '반려'} 처리가 완료되었습니다."})
+                
+                return Response({"error": "로직 처리 중 오류가 발생했습니다."}, status=500)
+
         except ApprovalRequest.DoesNotExist:
-            return Response({"error": "요청을 찾을 수 없습니다."}, status=status.HTTP_404_NOT_FOUND)
-
-        # 본인 요청 승인 불가 (핵심 보안 로직)
-        if approval_req.maker == request.user:
-            return Response({"error": "본인의 요청은 직접 승인할 수 없습니다."}, status=status.HTTP_403_FORBIDDEN)
-
-        decision = request.data.get('decision')
-        if decision == 'APPROVE':
-            approval_req.status = 'APPROVED'
-            approval_req.checker = request.user
-            approval_req.processed_at = now()
-            approval_req.save()
-            
-            record_audit_log(request, f"APPROVED_{approval_req.action_type}", level="INFO")
-            return Response({"message": "승인되었습니다."})
-        
-        elif decision == 'REJECT':
-            approval_req.status = 'REJECTED'
-            approval_req.save()
-            return Response({"message": "반려되었습니다."})
-
-        return Response({"error": "잘못된 결정 코드입니다."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({"error": "요청을 찾을 수 없습니다."}, status=404)
+        except Exception as e:
+            return Response({"error": str(e)}, status=500)
 
 # Health Check 뷰 (기존 코드 유지)
 from django.http import HttpResponse
@@ -73,6 +74,10 @@ from django.db.utils import OperationalError
 
 @extend_schema(exclude=True)
 def health_check(request):
+    # 간단하게 스태프 권한 체크만 추가해도 DoS 방어 효과가 큽니다.
+    if not request.user.is_staff:
+        return HttpResponse("Unauthorized", status=401)
+        
     try:
         db_conn = connections['default']
         db_conn.cursor()
@@ -159,3 +164,22 @@ class AuditLogDownloadView(APIView):
         response = StreamingHttpResponse(stream(), content_type="text/csv")
         response['Content-Disposition'] = 'attachment; filename="audit_logs.csv"'
         return response
+    
+from django.views.generic import ListView
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+
+class SecurityDashboardView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+    model = AuditLog
+    template_name = 'security/dashboard.html'
+    context_object_name = 'logs'
+    paginate_by = 20
+    permission_classes = [IsSecurityTeam]
+    def test_func(self):
+        user = self.request.user
+        # 보안팀(SECURITY)이나 최고관리자(SUPER)만 접근 가능
+        return IsSecurityTeam().has_permission(self.request, self)
+    def handle_no_permission(self):
+        # 권한 없는 유저가 들어오면 403 페이지나 메인으로 튕기기
+        from django.contrib import messages
+        messages.error(self.request, "보안팀 전용 대시보드입니다. 접근 권한이 없습니다.")
+        return super().handle_no_permission()
