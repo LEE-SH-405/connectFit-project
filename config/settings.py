@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-b^w70w@yx#$2#mtxs2#gb3v^5icq9#^^%8qbq+$g&2ljc+w+cv
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -37,6 +37,11 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    # --- 아래에 우리가 만든 앱들을 추가합니다 ---
+    'reservation',
+    'community',
+    'messenger',
+    'base',
 ]
 
 MIDDLEWARE = [
@@ -72,10 +77,15 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+# 기존의 DATABASES = { ... } 부분을 아래 코드로 덮어쓰기 합니다.
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'connectfit_db',         # docker-compose.yml에 적은 DB 이름
+        'USER': 'connectfit_user',       # docker-compose.yml에 적은 아이디
+        'PASSWORD': 'connectfit_pass',   # docker-compose.yml에 적은 비밀번호
+        'HOST': 'db',                    # docker-compose.yml에서 지어준 DB 컨테이너 이름! (여기가 핵심)
+        'PORT': '5432',
     }
 }
 
@@ -115,3 +125,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
 STATIC_URL = 'static/'
+
+# --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
+# 웹 브라우저에서 접근할 때의 주소 (예: /media/파일명.jpg)
+MEDIA_URL = '/media/'
+
+# 실제 파일이 저장되는 서버상의 물리적 경로
+# BASE_DIR(프로젝트 최상단 폴더) 아래에 'media' 폴더를 자동으로 연결합니다.
+MEDIA_ROOT = BASE_DIR / 'media'

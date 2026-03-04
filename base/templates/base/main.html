@@ -1,0 +1,20 @@
+{% extends 'base/base.html' %}
+
+{% block title %}메인 대시보드{% endblock %}
+{% block nav_dashboard %}active{% endblock %}
+
+{% block content %}
+<div class="content-body" style="padding: 40px;">
+    <div class="page-title" style="font-size: 24px; font-weight: 700; color: #202124; margin-bottom: 10px; display: flex; align-items: center; gap: 10px;">
+        <i class="fas fa-th-large"></i> 대시보드
+    </div>
+    <div class="welcome-msg" style="color: #5f6368; margin-bottom: 40px; font-size: 15px;">
+        안녕하세요, {% if user.is_authenticated %}{{ user.username }}{% else %}방문자{% endif %}님! 오늘도 활기찬 하루 되세요.
+    </div>
+
+    <div class="info-box" style="background-color: white; text-align: center; padding: 50px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); margin-top: 20px;">
+        <p style="color: #5f6368; margin-bottom: 20px; font-size: 15px;">생성된 공지사항이 없습니다. 관리자 페이지에서 소식을 추가해주세요.</p>
+        <a href="/admin/" style="background-color: #333; color: white; padding: 10px 20px; border-radius: 6px; font-size: 14px; display: inline-block;">관리자 페이지로 이동</a>
+    </div>
+</div>
+{% endblock %}

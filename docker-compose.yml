@@ -1,0 +1,32 @@
+services:
+  # 1. 데이터베이스(PostgreSQL) 컨테이너 설정
+  db:
+    image: postgres:15-alpine
+    environment:
+      - POSTGRES_DB=connectfit_db         # 만들 DB 이름
+      - POSTGRES_USER=connectfit_user     # DB 접속 아이디
+      - POSTGRES_PASSWORD=connectfit_pass # DB 접속 비밀번호
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # DB 데이터가 날아가지 않게 저장하는 창고
+    ports:
+      - "5432:5432"
+
+  # 2. 웹 서버(장고) 컨테이너 설정
+  web:
+    build: . # 현재 폴더에 있는 Dockerfile을 읽어서 이미지를 구워라!
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app # 핵심! 내 컴퓨터의 코드를 컨테이너 안으로 실시간 동기화 (코드 수정 시 바로 반영됨)
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_NAME=connectfit_db
+      - DB_USER=connectfit_user
+      - DB_PASSWORD=connectfit_pass
+      - DB_HOST=db # 위에서 만든 db 서비스의 이름을 그대로 적으면 알아서 연결됩니다!
+      - DB_PORT=5432
+    depends_on:
+      - db # db 컨테이너가 먼저 켜진 다음에 web 컨테이너를 켜라는 순서 지정
+
+volumes:
+  postgres_data:

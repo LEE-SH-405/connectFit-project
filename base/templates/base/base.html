@@ -1,0 +1,111 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConnectFit - {% block title %}Smart Security{% endblock %}</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* --- 기본 레이아웃 스타일 --- */
+        body { margin: 0; font-family: 'Noto Sans KR', sans-serif; background-color: #f8f9fa; display: flex; height: 100vh; overflow: hidden; }
+        a { text-decoration: none; color: inherit; }
+
+        /* 사이드바 디자인 */
+        .sidebar { width: 260px; background-color: #b3e5fc; display: flex; flex-direction: column; border-right: 1px solid #81d4fa; z-index: 10; }
+        .profile-section { padding: 30px 20px; text-align: center; background-color: white; border-bottom: 1px solid #e0e0e0; margin: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .profile-avatar { width: 60px; height: 60px; background-color: #78909c; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 15px; }
+        .profile-name { font-weight: 700; font-size: 15px; color: #333; margin-bottom: 5px; }
+        .badge { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; color: white; margin: 0 2px; }
+        .badge-online { background-color: #2e7d32; }
+        .badge-offline { background-color: #90a4ae; }
+        .btn-auth { display: block; width: 100%; padding: 8px; border-radius: 5px; font-size: 13px; font-weight: 500; transition: 0.2s; box-sizing: border-box; margin-top: 15px; border: 1px solid; }
+        .btn-logout { border-color: #ff9800; color: #f57c00; }
+        .btn-login { border-color: #0277bd; color: #0277bd; }
+
+        /* 메뉴 항목 */
+        .nav-menu { padding: 10px 0; flex-grow: 1; overflow-y: auto; }
+        .nav-item { display: flex; align-items: center; padding: 12px 25px; color: #455a64; font-size: 15px; font-weight: 500; transition: 0.2s; }
+        .nav-item i { width: 25px; font-size: 18px; color: #78909c; }
+        .nav-item:hover, .nav-item.active { background-color: #81d4fa; color: #01579b; }
+        .nav-item.active i { color: #01579b; }
+        .menu-divider { border-top: 1px solid #81d4fa; margin: 10px 20px; }
+        .menu-title { font-size: 12px; color: #546e7a; margin: 10px 25px 5px; font-weight: bold; }
+
+        /* 메인 콘텐츠 영역 */
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; overflow-y: auto; background-color: #f4f7f6; }
+        .top-header { background-color: white; height: 60px; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .header-logo { font-size: 18px; font-weight: 700; color: #333; }
+
+        /* 페이지별 추가 CSS */
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="profile-section">
+            <div class="profile-avatar"><i class="fas fa-user"></i></div>
+            <div class="profile-name">
+                {% if user.is_authenticated %}{{ user.username }}{% else %}방문자{% endif %}
+            </div>
+            <div class="profile-badges" style="display:flex; justify-content:center; gap:5px;">
+                {% if user.is_authenticated %}
+                    <span class="badge badge-online">Online</span>
+                {% else %}
+                    <span class="badge badge-offline">Offline</span>
+                {% endif %}
+            </div>
+            {% if user.is_authenticated %}
+                <a href="{% url 'logout' %}" class="btn-auth btn-logout">로그아웃</a>
+            {% else %}
+                <a href="{% url 'login' %}" class="btn-auth btn-login">로그인</a>
+            {% endif %}
+        </div>
+
+        <div class="nav-menu">
+            <a href="{% url 'main' %}" class="nav-item {% block nav_dashboard %}{% endblock %}"><i class="fas fa-th-large"></i> 대시보드</a>
+            <a href="#" class="nav-item"><i class="fas fa-calendar-alt"></i> 예약/달력</a>
+            <a href="#" class="nav-item"><i class="fas fa-envelope"></i> 쪽지함</a>
+            <a href="#" class="nav-item"><i class="fas fa-sitemap"></i> 조직도</a>
+            <div class="menu-divider"></div>
+            <div class="menu-title">게시판</div>
+            <a href="{% url 'community:community_main' %}" class="nav-item {% block nav_board %}{% endblock %}"><i class="fas fa-list-ul"></i> 전체 글 보기</a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-header">
+            <div class="header-logo">ConnectFit</div>
+            <div class="header-icons"><i class="fas fa-bell"></i></div>
+        </div>
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script>
+        (function() {
+            // 1. 기기 고유 ID 관리 (LocalStorage 활용)
+            let deviceId = localStorage.getItem('X-Device-ID');
+            if (!deviceId) {
+                // 고유한 디바이스 ID 생성
+                deviceId = 'DEV-' + crypto.randomUUID().split('-')[0].toUpperCase();
+                localStorage.setItem('X-Device-ID', deviceId);
+            }
+            
+            // 전역 변수로 할당 (다른 스크립트 파일에서 접근 가능)
+            window.DEVICE_ID = deviceId;
+            
+            // 보안 초기화 확인 로그
+            console.log("ConnectFit Security Initialized");
+            console.log("Device ID:", window.DEVICE_ID);
+        })();
+    </script>
+    
+    {% block extra_js %}{% endblock %}
+
+</body>
+</html>

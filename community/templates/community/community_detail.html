@@ -1,0 +1,47 @@
+{% extends 'base/base.html' %}
+
+{% block title %}{{ post.title }}{% endblock %}
+{% block nav_board %}active{% endblock %}
+
+{% block extra_css %}
+    .detail-card { background: white; border-radius: 12px; padding: 40px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); }
+    .detail-header { border-bottom: 2px solid #f1f3f4; padding-bottom: 20px; margin-bottom: 30px; }
+    .detail-title { font-size: 26px; font-weight: 700; margin-bottom: 15px; }
+    .detail-info { display: flex; gap: 20px; color: #5f6368; font-size: 14px; }
+    .detail-content { min-height: 250px; font-size: 16px; line-height: 1.7; white-space: pre-wrap; margin-bottom: 40px; }
+    .detail-actions { display: flex; justify-content: space-between; padding-top: 25px; border-top: 1px solid #f1f3f4; }
+    .btn-delete { background-color: #fce8e6; color: #d93025; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; }
+{% endblock %}
+
+{% block content %}
+<div class="content-body" style="padding: 40px;">
+    <div class="detail-card">
+        <div class="detail-header">
+            <div class="detail-title">
+                {% if post.category %}<span style="color:#1a73e8;">[{{ post.category.name }}]</span>{% endif %}
+                {{ post.title }}
+            </div>
+            <div class="detail-info">
+                <span><i class="fas fa-user-circle"></i> {{ post.author.username }}</span>
+                <span><i class="far fa-clock"></i> {{ post.created_at|date:"Y.m.d H:i" }}</span>
+                <span><i class="far fa-eye"></i> 조회수 {{ post.views }}</span>
+            </div>
+        </div>
+
+        <div class="detail-content">{{ post.content }}</div>
+
+        <div class="detail-actions">
+            <a href="{% url 'community:community_main' %}" style="padding: 10px 25px; border: 1px solid #dadce0; border-radius: 6px;">목록으로</a>
+            {% if post.author == user %}
+            <div style="display: flex; gap: 10px;">
+                <a href="{% url 'community:community_edit' post.id %}" style="padding: 10px 20px; background: #e8eaed; border-radius: 6px;">수정</a>
+                <form action="{% url 'community:community_delete' post.id %}" method="POST" onsubmit="return confirm('삭제하시겠습니까?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-delete">삭제</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

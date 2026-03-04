@@ -1,0 +1,55 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>ConnectFit</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        /* 화면 전체를 중앙 정렬하는 설정입니다. */
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        
+        /* 세로형 카드 디자인의 핵심 스타일입니다. */
+        .card { background: white; width: 100%; max-width: 500px; padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: center; }
+        
+        /* 로고와 제목의 간격을 조정합니다. */
+        .logo { width: 280px; margin-bottom: 25px; }
+        .main-title { font-size: 32px; font-weight: 700; color: #202124; margin-bottom: 8px; }
+        
+        /* 서비스 소개를 담은 회색 박스 디자인입니다. */
+        .service-intro { text-align: left; background-color: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 25px; font-size: 13.5px; color: #666; line-height: 1.6; }
+        
+        /* 버튼들을 세로로 배치하고 간격을 줍니다. */
+        .btn-group { display: flex; flex-direction: column; gap: 12px; }
+        .btn { padding: 14px; font-size: 16px; border-radius: 6px; text-decoration: none; font-weight: 700; transition: 0.3s; }
+        .btn-login { background-color: #1a73e8; color: white; }
+        .btn-explore { background-color: white; color: #3c4043; border: 1px solid #dadce0; }
+        
+        /* 하단 팀원 정보 섹션입니다. */
+        .footer { margin-top: 30px; font-size: 12px; color: #9aa0a6; border-top: 1px solid #f1f3f4; padding-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <img src="{% static 'base/images/logo.png' %}" alt="ConnectFit Logo" class="logo">
+        
+        <div class="main-title">ConnectFit</div>
+        
+        <div class="service-intro">
+            ConnectFit은 사내 기능을 통합한 하이브리드 클라우드 기반 웹서비스입니다. 
+            게시판, 시설예약, 조직도 등을 안전하게 제공합니다.
+        </div>
+
+        <div class="btn-group">
+            <a href="{% url 'login' %}" class="btn btn-login">로그인</a>
+            
+            <a href="{% url 'main' %}" class="btn btn-explore">둘러보기</a>
+        </div>
+
+        <div class="footer">
+            <div>© 2026 ConnectFit Team</div>
+            <div>Team : 윤세영 · 최지훈 · 이성휘 · 예해준</div>
+        </div>
+    </div>
+</body>
+</html>

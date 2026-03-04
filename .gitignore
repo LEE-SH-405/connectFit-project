@@ -1,13 +1,22 @@
-# Python/Django
+# 파이썬 컴파일 파일 (자동 생성되므로 필요 없음)
 __pycache__/
 *.py[cod]
-db.sqlite3
-media/
+*$py.class
 
-# Environments (가장 중요!)
-.env
+# 가상환경 (용량이 크므로 올리지 않음)
 venv/
+.venv/
 env/
 
-# OS
+# 보안 관련 (비밀번호나 API 키가 담긴 파일)
+.env
+
+# 데이터베이스 (MariaDB를 사용하므로 로컬 sqlite 파일은 제외)
+db.sqlite3
+
+# 미디어 파일 (사용자가 올린 사진이나 파일은 서버에만 보관)
+media/
+
+# OS 및 에디터 설정 파일
 .DS_Store
+.vscode/

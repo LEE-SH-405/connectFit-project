@@ -1,0 +1,30 @@
+{% extends 'base/base.html' %}
+
+{% block title %}게시글 작성{% endblock %}
+{% block nav_board %}active{% endblock %}
+
+{% block content %}
+<div class="content-body" style="padding: 40px;">
+    <div class="page-title" style="font-size: 24px; font-weight: 700; margin-bottom: 20px;">
+        <i class="fas fa-pen"></i> 게시글 작성
+    </div>
+
+    <div style="background: white; border-radius: 12px; padding: 40px; box-shadow: 0 4px 15px rgba(0,0,0,0.03);">
+        <form method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; font-weight: 700; margin-bottom: 8px;">제목</label>
+                <input type="text" name="title" style="width: 100%; padding: 12px; border: 1px solid #dadce0; border-radius: 6px;" required>
+            </div>
+            <div style="margin-bottom: 20px;">
+                <label style="display: block; font-weight: 700; margin-bottom: 8px;">내용</label>
+                <textarea name="content" style="width: 100%; min-height: 250px; padding: 12px; border: 1px solid #dadce0; border-radius: 6px;" required></textarea>
+            </div>
+            <div style="display: flex; justify-content: center; gap: 10px;">
+                <a href="{% url 'community:community_main' %}" style="padding: 12px 30px; border: 1px solid #dadce0; border-radius: 6px;">취소</a>
+                <button type="submit" style="padding: 12px 30px; background: #1a73e8; color: white; border: none; border-radius: 6px; font-weight: bold;">등록하기</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

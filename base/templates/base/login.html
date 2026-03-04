@@ -1,0 +1,59 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>ConnectFit - 로그인</title>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Noto Sans KR', sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .card { background: white; width: 100%; max-width: 400px; padding: 40px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: center; }
+        .logo { width: 200px; margin-bottom: 30px; }
+        
+        /* 입력 폼 스타일 */
+        .form-group { text-align: left; margin-bottom: 20px; }
+        .form-group label { display: block; font-size: 14px; font-weight: 700; color: #333; margin-bottom: 8px; }
+        .form-control { width: 100%; padding: 12px; border: 1px solid #dadce0; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
+        .form-control:focus { outline: none; border-color: #1a73e8; }
+        
+        /* 🚨 에러 메시지 스타일 (새로 추가됨) */
+        .error-msg { color: #d93025; background-color: #fce8e6; padding: 10px; border-radius: 6px; font-size: 13px; margin-bottom: 20px; text-align: left; font-weight: bold; border: 1px solid #fad2cf; }
+        
+        /* 버튼 스타일 */
+        .btn { width: 100%; padding: 14px; font-size: 16px; border-radius: 6px; text-decoration: none; font-weight: 700; border: none; cursor: pointer; transition: 0.3s; margin-top: 10px; display: inline-block; box-sizing: border-box; }
+        .btn-login { background-color: #1a73e8; color: white; }
+        .btn-login:hover { background-color: #1557b0; }
+        .btn-back { background-color: white; color: #5f6368; border: 1px solid #dadce0; margin-top: 10px; }
+        .btn-back:hover { background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <img src="{% static 'base/images/logo.png' %}" alt="ConnectFit Logo" class="logo">
+        
+        {% if messages %}
+            {% for message in messages %}
+                <div class="error-msg">⚠️ {{ message }}</div>
+            {% endfor %}
+        {% endif %}
+        
+        <form method="POST" action="{% url 'login' %}">
+            {% csrf_token %}
+            
+            <div class="form-group">
+                <label for="username">아이디</label>
+                <input type="text" id="username" name="username" class="form-control" placeholder="아이디를 입력하세요" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">비밀번호</label>
+                <input type="password" id="password" name="password" class="form-control" placeholder="비밀번호를 입력하세요" required>
+            </div>
+            
+            <button type="submit" class="btn btn-login">로그인</button>
+        </form>
+        
+        <a href="{% url 'landing' %}" class="btn btn-back">뒤로 가기</a>
+    </div>
+</body>
+</html>
