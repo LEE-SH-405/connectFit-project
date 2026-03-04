@@ -3,6 +3,7 @@ from django.http import JsonResponse
 from django.utils.timezone import now
 from django.conf import settings
 from .utils import record_audit_log # 뒤에서 만들 유틸리티
+import uuid
 
 logger = logging.getLogger('security')
 
@@ -11,34 +12,64 @@ class ZeroTrustMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        # 1. IP 검증 및 비인가 접근 로그 기록 [cite: 7, 15]
+        # 1. 디바이스 ID 추출 전략 (Header 우선, Cookie 차선)
+        # 브라우저 접속 시 헤더가 없어도 쿠키가 있다면 식별이 가능해집니다.
+        header_device_id = request.headers.get('X-Device-ID')
+        cookie_device_id = request.COOKIES.get('device_id')
+        device_id = header_device_id or cookie_device_id
+
+        # [DEBUG] 로그 출력
         print(f"--- [DEBUG] Access Attempt ---")
         print(f"IP: {request.META.get('REMOTE_ADDR')}")
-        print(f"X-Forwarded-For: {request.META.get('HTTP_X_FORWARDED_FOR')}")
-        print(f"Device ID Header: {request.headers.get('X-Device-ID')}")
+        print(f"Device ID (Final): {device_id}")
         print(f"User: {request.user}")
         print(f"------------------------------")
+
         client_ip = self.get_client_ip(request)
-        # 2. 이미 로그인한 슈퍼유저는 무조건 통과 (긴급 복구용)
+
+        # 2. 예외 처리: 슈퍼유저 및 특정 경로(예: 어드민) 하이패스
+        if request.path.startswith('/admin/'):
+            return self.get_response(request)
+            
         if request.user.is_authenticated and request.user.is_superuser:
             return self.get_response(request)
+
+        # 3. IP 검증
         if not self.is_trusted_ip(client_ip):
-            record_audit_log(request, "UNAUTHORIZED_IP_ACCESS", level="CRITICAL") # 상세 로그 남기기 [cite: 5]
+            from .utils import record_audit_log
+            record_audit_log(request, "UNAUTHORIZED_IP_ACCESS", level="CRITICAL")
             return JsonResponse({"error": "Access denied."}, status=403)
 
+        # 4. 로그인 유저 대상 보안 체크
         if request.user.is_authenticated:
-            # 2. 기기 승인 여부 체크 [cite: 8]
-            device_id = request.headers.get('X-Device-ID')
+            # 기기 승인 여부 체크 (이제 device_id는 쿠키 값일 수도 있음)
             if not self.is_valid_device(request.user, device_id):
                 return JsonResponse({"error": "Unapproved device."}, status=403)
 
-            # 3. 세션 무결성 검증 (환경 변화 감지 시 세션 파기) 
+            # 세션 무결성 검증
             if not self.verify_session_integrity(request, client_ip):
-                request.session.flush() # 설계안대로 즉시 세션 파기 
+                request.session.flush()
+                from .utils import record_audit_log
                 record_audit_log(request, "SESSION_ANOMALY_DETECTED", level="WARNING")
                 return JsonResponse({"error": "Session anomaly. Re-login required."}, status=401)
 
-        return self.get_response(request)
+        # 5. 응답 객체 생성 및 쿠키 발급
+        response = self.get_response(request)
+
+        # 브라우저에 device_id 쿠키가 없다면 새로 발급 (이름표 달아주기)
+        if not cookie_device_id:
+            # 이미 헤더로 온 ID가 있다면 그걸 쓰고, 아예 없으면 새로 생성
+            new_id = header_device_id or str(uuid.uuid4())[:8]
+            response.set_cookie(
+                'device_id', 
+                new_id, 
+                max_age=31536000, # 1년 유지
+                httponly=True,    # JS에서 접근 불가 (보안)
+                samesite='Lax'
+            )
+        
+        return response    
+        
 
     def get_client_ip(self, request):
         # Nginx의 X-Forwarded-For 헤더를 통한 실제 IP 추출 [cite: 7, 16]

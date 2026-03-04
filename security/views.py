@@ -140,13 +140,15 @@ class AuditLogDownloadView(APIView):
             writer = csv.writer(pseudo_buffer)
             
             # 헤더 전송
-            yield writer.writerow(["ID", "User", "Action", "Level", "IP", "Created At", "Details"])
+            yield writer.writerow(["ID", "User","Device ID", "Action", "Level", "IP", "Created At", "Details"])
             
             # 필터링된 쿼리셋을 순회 (Lazy Evaluation으로 인해 여기서 쿼리가 실행됨)
             for log in logs:
+                device_id = log.device_id if log.device_id else 'N/A'
                 yield writer.writerow([
                     log.id, 
                     log.user.username, 
+                    device_id,
                     log.action, 
                     log.level, 
                     mask_ip(log.ip_address), # IP 마스킹 적용
