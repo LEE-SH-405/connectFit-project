@@ -17,6 +17,7 @@ class User(AbstractUser):
     )
     # 사내 시스템 식별을 위한 사번 [cite: 1]
     employee_id = models.CharField(max_length=20, unique=True, verbose_name="사번")
+    REQUIRED_FIELDS = ['email', 'employee_id']
     # ABAC(속성 기반 권한)를 위한 유연한 데이터 저장소 [cite: 3]
     attributes = models.JSONField(default=dict, blank=True, help_text="부서, 직급 등 속성 정보")
     

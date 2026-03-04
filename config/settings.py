@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'security',
     'messenger',
     'drf_spectacular',
+    'rest_framework',
 ]
 
 REST_FRAMEWORK = {

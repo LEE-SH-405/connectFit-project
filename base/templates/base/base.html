@@ -74,15 +74,24 @@
             <div class="menu-divider"></div>
             <div class="menu-title">게시판</div>
             <a href="{% url 'community:community_main' %}" class="nav-item {% block nav_board %}{% endblock %}"><i class="fas fa-list-ul"></i> 전체 글 보기</a>
-            {% if user.is_authenticated and user.is_staff %}
+            {% if user.is_authenticated and user.role == 'HR' or user.role == 'SUPER' %}
                 <div class="menu-divider"></div>
-                <div class="menu-title">보안 관리</div>
-                
-                <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security %}{% endblock %}">
-                    <i class="fas fa-shield-alt"></i> 보안 로그 확인
+                <div class="menu-title">인사 관리</div>
+                <a href="{% url 'users:employee_onboarding' %}" class="nav-item {% block nav_onboarding %}{% endblock %}">
+                    <i class="fas fa-user-plus"></i> 신규 사원 등록
                 </a>
             {% endif %}
-        </div>
+            {% if user.is_authenticated and user.role == 'SECURITY' or user.role == 'SUPER' %}
+                <div class="menu-divider"></div>
+                <div class="menu-title">보안 관리</div>
+                <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
+                    <i class="fas fa-shield-alt"></i> 보안 로그 확인
+                </a>
+                <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
+                    <i class="fas fa-shield-alt"></i> 보안 승인
+                </a>
+            {% endif %}
+                </div>
     </div>
 
     <div class="main-content">

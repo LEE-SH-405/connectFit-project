@@ -1,15 +1,13 @@
+# users/urls.py (현재 코드 유지)
+
 from django.urls import path
 from . import views
 
 app_name = 'users'
 
 urlpatterns = [
-    # 1. 인사팀 전용: 사원 등록 API (기존 DeviceRegisterView 대체)
+    # GET 요청 시 페이지를 보여주고, POST 요청 시 데이터를 처리합니다.
     path('onboarding/', views.EmployeeOnboardingView.as_view(), name='employee_onboarding'),
     
-    # 2. 조직도 조회 API (Throttling 및 RBAC 적용 완료)
     path('org-chart/', views.OrgChartView.as_view(), name='org_chart'),
-    
-    # 나중에 프로필 뷰가 완성되면 주석을 해제하세요.
-    # path('profile/', views.ProfileView.as_view(), name='profile'),
 ]

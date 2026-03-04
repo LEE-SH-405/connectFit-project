@@ -9,6 +9,9 @@ from .permissions import IsSecurityTeam, IsAuditTeam
 import csv
 from django.http import StreamingHttpResponse
 from django.db import transaction
+from django.shortcuts import render
+from rest_framework.renderers import TemplateHTMLRenderer, JSONRenderer
+from rest_framework.response import Response
 
 
 class AuditLogListView(views.APIView):
@@ -25,7 +28,17 @@ from .registry import APPROVAL_HANDLERS # 핸들러 지도를 가져옵니다.
 class ApprovalRequestView(views.APIView):
     permission_classes = [IsSecurityTeam]
     serializer_class = ApprovalRequestSerializer
+    renderer_classes = [TemplateHTMLRenderer, JSONRenderer]
+    def get(self, request):
+        """보안팀이 /approvals/ 주소로 접속했을 때"""
+        pending_requests = ApprovalRequest.objects.filter(status='PENDING').exclude(maker=request.user)
 
+        # 렌더러가 설정되어 있으므로, 이제 이 Response가 정상적으로 HTML을 찾아갑니다.
+        return Response(
+            {'requests': pending_requests}, 
+            template_name='security/approval_list.html'
+        )
+    
     def post(self, request, pk):
         try:
             with transaction.atomic():

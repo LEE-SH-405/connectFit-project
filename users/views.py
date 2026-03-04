@@ -5,9 +5,18 @@ from .serializers import DeviceRegistrationSerializer, UserRegistrationSerialize
 from .models import Device, User
 from security.permissions import IsAuditTeam, IsHRTeam, IsSecurityTeam
 from security.utils import record_audit_log # 보안 앱의 유틸리티 활용
+from django.shortcuts import render # 템플릿 서빙을 위해 추가
 
 class EmployeeOnboardingView(views.APIView):
     permission_classes = [IsHRTeam]
+
+    def get(self, request):
+        """
+        인사팀이 /api/users/onboarding/ 경로로 접속하면 등록 페이지(HTML)를 보여줍니다.
+        """
+        # 이미지의 경로 구조에 맞춰 'users/create_user.html'을 호출합니다.
+        return render(request, 'users/create_user.html')
+
 
     def post(self, request):
         user_serializer = UserRegistrationSerializer(data=request.data)
