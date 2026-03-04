@@ -12,7 +12,16 @@ class ZeroTrustMiddleware:
 
     def __call__(self, request):
         # 1. IP 검증 및 비인가 접근 로그 기록 [cite: 7, 15]
+        print(f"--- [DEBUG] Access Attempt ---")
+        print(f"IP: {request.META.get('REMOTE_ADDR')}")
+        print(f"X-Forwarded-For: {request.META.get('HTTP_X_FORWARDED_FOR')}")
+        print(f"Device ID Header: {request.headers.get('X-Device-ID')}")
+        print(f"User: {request.user}")
+        print(f"------------------------------")
         client_ip = self.get_client_ip(request)
+        # 2. 이미 로그인한 슈퍼유저는 무조건 통과 (긴급 복구용)
+        if request.user.is_authenticated and request.user.is_superuser:
+            return self.get_response(request)
         if not self.is_trusted_ip(client_ip):
             record_audit_log(request, "UNAUTHORIZED_IP_ACCESS", level="CRITICAL") # 상세 로그 남기기 [cite: 5]
             return JsonResponse({"error": "Access denied."}, status=403)
@@ -69,3 +78,4 @@ class ZeroTrustMiddleware:
             
         return True
     
+

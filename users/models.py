@@ -2,6 +2,19 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 class User(AbstractUser):
+    # 사내 권한 관리를 위한 항목
+    class Role(models.TextChoices):
+        SUPER = 'SUPER', '총괄 관리자'
+        HR = 'HR', '인사팀'
+        SECURITY = 'SECURITY', '보안팀'
+        AUDIT = 'AUDIT', '감사팀'
+        USER = 'USER', '일반 사용자'
+
+    role = models.CharField(
+        max_length=10,
+        choices=Role.choices,
+        default=Role.USER
+    )
     # 사내 시스템 식별을 위한 사번 [cite: 1]
     employee_id = models.CharField(max_length=20, unique=True, verbose_name="사번")
     # ABAC(속성 기반 권한)를 위한 유연한 데이터 저장소 [cite: 3]

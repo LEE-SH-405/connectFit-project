@@ -4,9 +4,10 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from .serializers import DeviceRegistrationSerializer
 from .models import Device
+from security.permissions import IsHRTeam
 
 class DeviceRegisterView(views.APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsHRTeam]
 
     def post(self, request):
         serializer = DeviceRegistrationSerializer(data=request.data)
