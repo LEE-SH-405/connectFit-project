@@ -1,32 +1,53 @@
+version: '3.8'
+
 services:
   # 1. 데이터베이스(PostgreSQL) 컨테이너 설정
   db:
-    image: postgres:15-alpine
-    environment:
-      - POSTGRES_DB=connectfit_db         # 만들 DB 이름
-      - POSTGRES_USER=connectfit_user     # DB 접속 아이디
-      - POSTGRES_PASSWORD=connectfit_pass # DB 접속 비밀번호
+    image: postgres:15-alpine # 해준 님의 가벼운 alpine 버전 채택
+    container_name: connectfit_db_container # 프로젝트 이름에 맞게 변경
     volumes:
       - postgres_data:/var/lib/postgresql/data # DB 데이터가 날아가지 않게 저장하는 창고
+    environment:
+      - POSTGRES_DB=connectfit_db         # 만들 DB 이름 (해준 님 설정 유지)
+      - POSTGRES_USER=connectfit_user     # DB 접속 아이디
+      - POSTGRES_PASSWORD=connectfit_pass # DB 접속 비밀번호
     ports:
       - "5432:5432"
+    healthcheck: # 팀원 추가: DB가 완전히 켜졌는지 핑을 때려보는 테스트
+      test: ["CMD-SHELL", "pg_isready -U connectfit_user -d connectfit_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
-  # 2. 웹 서버(장고) 컨테이너 설정
+  # 2. Redis 컨테이너 (팀원 추가: 실시간 메신저 통신을 위해 반드시 필요)
+  redis:
+    image: redis:7-alpine
+    container_name: connectfit_redis
+    ports:
+      - "6379:6379"
+
+  # 3. 웹 서버(장고) 컨테이너 설정
   web:
     build: . # 현재 폴더에 있는 Dockerfile을 읽어서 이미지를 구워라!
-    command: python manage.py runserver 0.0.0.0:8000
+    container_name: connectfit_web
+    command: >
+      sh -c "python manage.py migrate && 
+             python manage.py runserver 0.0.0.0:8000" # 팀원 추가: 컨테이너 켜질 때 DB 마이그레이션도 자동으로 실행
     volumes:
-      - .:/app # 핵심! 내 컴퓨터의 코드를 컨테이너 안으로 실시간 동기화 (코드 수정 시 바로 반영됨)
+      - .:/app # 핵심! 내 컴퓨터의 코드를 컨테이너 안으로 실시간 동기화
     ports:
       - "8000:8000"
     environment:
-      - DB_NAME=connectfit_db
-      - DB_USER=connectfit_user
-      - DB_PASSWORD=connectfit_pass
-      - DB_HOST=db # 위에서 만든 db 서비스의 이름을 그대로 적으면 알아서 연결됩니다!
-      - DB_PORT=5432
+      - DEBUG=1
+      # ★ 핵심: 앞서 settings.py의 env.db()가 읽을 수 있도록 DATABASE_URL 하나로 합침
+      - DATABASE_URL=postgres://connectfit_user:connectfit_pass@db:5432/connectfit_db
+      - REDIS_URL=redis://redis:6379/1
+      - ALLOWED_HOSTS=localhost,127.0.0.1,web
     depends_on:
-      - db # db 컨테이너가 먼저 켜진 다음에 web 컨테이너를 켜라는 순서 지정
+      db:
+        condition: service_healthy # db가 '완전히' 준비된 후 web을 켜라는 고급 설정 (팀원)
+      redis:
+        condition: service_started
 
 volumes:
   postgres_data:

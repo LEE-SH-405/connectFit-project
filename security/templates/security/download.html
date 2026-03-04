@@ -1,0 +1,84 @@
+<html>
+<head>
+    <title>Secure Log Export</title>
+</head>
+<body>
+    <h2>보안 감사 로그 추출 (관리자 전용)</h2>
+    <p>기기 식별 및 권한 확인 후 다운로드가 시작됩니다.</p>
+    
+    <button id="downloadBtn">보안 로그 다운로드 (.csv)</button>
+
+    <script>
+        let deviceId = localStorage.getItem('X-Device-ID');
+            if (!deviceId) {
+                // 없으면 새로 생성하고 저장 (고유성 유지)
+                deviceId = 'DEV-' + crypto.randomUUID().split('-')[0].toUpperCase();
+                localStorage.setItem('X-Device-ID', deviceId);
+            }
+
+            async function downloadSecureLog() {
+                try {
+                    // 2. 실제 API 호출 (헤더 주입의 핵심)
+                    const response = await fetch('/api/security/download-logs/', {
+                        method: 'GET',
+                        headers: {
+                            'X-Device-ID': deviceId,  // 여기서 우리가 원하던 헤더가 들어갑니다!
+                            'Accept': 'text/csv'
+                        }
+                    });
+
+                    if (!response.ok) throw new Error('권한이 없거나 미승인 기기입니다.');
+
+                    // 3. 스트리밍 데이터를 파일(Blob)로 변환
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    
+                    // 4. 가상 링크를 만들어 클릭 트리거 (다운로드 시작)
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `audit_logs_${new Date().toISOString().slice(0,10)}.csv`;
+                    document.body.appendChild(a);
+                    a.click();
+                    
+                    // 메모리 해제
+                    window.URL.revokeObjectURL(url);
+                    a.remove();
+
+                } catch (error) {
+                    alert(error.message);
+                }
+            }
+        document.getElementById('downloadBtn').onclick = async function() {
+            // 1. 기기 ID 준비 (없으면 생성)
+            let deviceId = localStorage.getItem('X-Device-ID');
+            if (!deviceId) {
+                deviceId = 'DEV-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+                localStorage.setItem('X-Device-ID', deviceId);
+            }
+
+            // 2. 헤더를 담아서 실제 API 호출
+            const response = await fetch('/api/security/download-logs/', {
+                method: 'GET',
+                headers: {
+                    'X-Device-ID': deviceId,
+                    'Accept': 'text/csv'
+                }
+            });
+
+            if (response.ok) {
+                // 3. 받은 스트림 데이터를 파일로 변환
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = "audit_logs_" + new Date().toISOString().split('T')[0] + ".csv";
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+            } else {
+                alert("권한이 없거나 미승인 기기입니다. (Status: " + response.status + ")");
+            }
+        };
+    </script>
+</body>
+</html>
