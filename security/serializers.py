@@ -6,7 +6,7 @@ class AuditLogSerializer(serializers.ModelSerializer):
     
     class Meta:
         model = AuditLog
-        fields = ['id', 'user_name', 'action', 'level', 'ip_address', 'device_id', 'details', 'created_at']
+        fields = ['id', 'user_name', 'action', 'level', 'ip_address', 'details', 'created_at']
 
 class ApprovalRequestSerializer(serializers.ModelSerializer):
     maker_name = serializers.CharField(source='maker.username', read_only=True)

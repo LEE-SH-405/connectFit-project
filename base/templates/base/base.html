@@ -103,25 +103,6 @@
         {% block content %}{% endblock %}
     </div>
 
-    <script>
-        (function() {
-            // 1. 기기 고유 ID 관리 (LocalStorage 활용)
-            let deviceId = localStorage.getItem('X-Device-ID');
-            if (!deviceId) {
-                // 고유한 디바이스 ID 생성
-                deviceId = 'DEV-' + crypto.randomUUID().split('-')[0].toUpperCase();
-                localStorage.setItem('X-Device-ID', deviceId);
-            }
-            
-            // 전역 변수로 할당 (다른 스크립트 파일에서 접근 가능)
-            window.DEVICE_ID = deviceId;
-            
-            // 보안 초기화 확인 로그
-            console.log("ConnectFit Security Initialized");
-            console.log("Device ID:", window.DEVICE_ID);
-        })();
-    </script>
-    
     {% block extra_js %}{% endblock %}
 
 </body>

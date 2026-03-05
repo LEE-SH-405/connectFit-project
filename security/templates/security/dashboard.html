@@ -22,7 +22,7 @@
         <div>
             <h2 style="margin: 0; color: #333;"><i class="fas fa-user-shield"></i> 보안 감사 대시보드</h2>
             <p style="color: #666; font-size: 14px; margin-top: 5px;">
-                현재 접속 기기: <strong id="current-device-display">확인 중...</strong>
+                현재 관리자 접속 IP: <strong>{{ request.META.REMOTE_ADDR }}</strong>
             </p>
         </div>
         <button class="btn-export" onclick="downloadSecureLog()">
@@ -35,7 +35,6 @@
             <tr>
                 <th>시간</th>
                 <th>사용자</th>
-                <th>기기 ID</th>
                 <th>작업</th>
                 <th>위험도</th>
                 <th>IP 주소</th>
@@ -45,14 +44,13 @@
             {% for log in logs %}
             <tr>
                 <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
-                <td><strong>{{ log.user.username }}</strong></td>
-                <td><code>{{ log.device_id }}</code></td>
+                <td><strong>{% if log.user %}{{ log.user.username }}{% else %}시스템/익명{% endif %}</strong></td>
                 <td>{{ log.action }}</td>
                 <td class="level-{{ log.level|lower }}">{{ log.level }}</td>
                 <td>{{ log.ip_address }}</td>
             </tr>
             {% empty %}
-            <tr><td colspan="6" style="text-align: center; padding: 50px;">기록된 보안 로그가 없습니다.</td></tr>
+            <tr><td colspan="5" style="text-align: center; padding: 50px;">기록된 보안 로그가 없습니다.</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -61,28 +59,21 @@
 
 {% block extra_js %}
 <script>
-    document.addEventListener('DOMContentLoaded', () => {
-        const display = document.getElementById('current-device-display');
-        if (window.DEVICE_ID) {
-            display.textContent = window.DEVICE_ID;
-        } else {
-            display.textContent = "식별 불가 (로그인 필요)";
-        }
-    });
+    // [삭제] DOMContentLoaded에서 window.DEVICE_ID를 찾던 불필요한 스크립트 삭제
+
     async function downloadSecureLog() {
         if (!confirm("보안 로그를 추출하시겠습니까? 이 작업은 감사 로그에 영구히 기록됩니다.")) return;
 
         try {
-            // base.html에 정의된 window.DEVICE_ID를 그대로 사용
             const response = await fetch('{% url "security:download_logs" %}', {
                 method: 'GET',
                 headers: {
-                    'X-Device-ID': window.DEVICE_ID,
+                    // [삭제] 'X-Device-ID': window.DEVICE_ID 헤더 완전 삭제
                     'Accept': 'text/csv'
                 }
             });
 
-            if (!response.ok) throw new Error('추출 권한이 없거나 미승인 기기입니다.');
+            if (!response.ok) throw new Error('추출 권한이 없거나 네트워크 오류입니다.');
 
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
@@ -92,7 +83,9 @@
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
-            alert("로그 추출이 성공적으로 완료되었습니다.");
+            
+            // 성공 알림을 약간 딜레이 주어 UX 개선
+            setTimeout(() => alert("로그 추출이 성공적으로 완료되었습니다."), 100);
         } catch (error) {
             alert("오류 발생: " + error.message);
         }
