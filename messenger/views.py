@@ -1,47 +1,102 @@
-from django.shortcuts import render
-import mimetypes
-from django.http import StreamingHttpResponse
-from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
-from django.shortcuts import get_object_or_404 # 실제 모델명에 맞게 수정
-from security.utils import record_audit_log
-from .models import MessageFile
+from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth.decorators import login_required
+from django.contrib import messages
+from django.contrib.auth import get_user_model
 
-class FileDownloadProxyView(APIView):
-    permission_classes = [IsAuthenticated]
+# 우리가 만든 쪽지 모델과 기존 파일 첨부 모델을 불러옵니다.
+from .models import Message, MessageFile
 
-    def get(self, request, file_id):
-        # 1. 파일 정보 가져오기 (DB 조회)
-        # file_obj = get_object_or_404(FileModel, id=file_id)
+# 현재 프로젝트의 유저 모델을 안전하게 가져옵니다.
+User = get_user_model()
+
+
+@login_required(login_url='login')
+def inbox(request):
+    """
+    ✨ 내가 받은 쪽지들을 보여주는 '받은 쪽지함' 메인 화면입니다.
+    """
+    # 내(request.user)가 '받는 사람(receiver)'으로 지정된 쪽지만 최신순으로 가져옵니다.
+    msg_list = Message.objects.filter(receiver=request.user)
+    
+    context = {
+        # ✨ 핵심 수정: 장고 기본 알림과 겹치지 않게 이름을 변경했습니다.
+        'received_messages': msg_list 
+    }
+    
+    return render(request, 'messenger/inbox.html', context)
+
+
+@login_required(login_url='login')
+def send_message(request):
+    """
+    ✨ 새로운 쪽지를 작성해서 보내는 기능입니다.
+    파일 첨부 기능이 업그레이드되어, 첨부파일이 있다면 함께 저장합니다.
+    """
+    if request.method == 'POST':
+        receiver_id = request.POST.get('receiver_id')
+        content = request.POST.get('content')
+        uploaded_file = request.FILES.get('attachment')
+
+        if receiver_id and content:
+            receiver = get_object_or_404(User, id=receiver_id)
+            
+            new_message = Message.objects.create(
+                sender=request.user,
+                receiver=receiver,
+                content=content
+            )
+            
+            if uploaded_file:
+                MessageFile.objects.create(
+                    message=new_message,
+                    file=uploaded_file,
+                    file_name=uploaded_file.name,
+                    uploaded_by=request.user
+                )
+
+            messages.success(request, f"{receiver.username}님에게 쪽지를 보냈습니다.")
+            return redirect('messenger:inbox')
+        else:
+            messages.error(request, "받는 사람과 내용을 모두 입력해 주세요.")
+
+    target_user_id = request.GET.get('user')
+    users = User.objects.filter(is_active=True).order_by('username')
+
+    context = {
+        'users': users,
+        'target_user_id': int(target_user_id) if target_user_id else None
+    }
+    
+    return render(request, 'messenger/send_message.html', context)
+
+
+@login_required(login_url='login')
+def read_message(request, message_id):
+    """
+    특정 쪽지를 클릭했을 때 내용을 보여주고, 첨부파일이 있다면 목록을 함께 불러옵니다.
+    """
+    message = get_object_or_404(Message, id=message_id, receiver=request.user)
+    
+    if not message.is_read:
+        message.is_read = True
+        message.save()
         
-        # 2. 제로 트러스트 검증 (미들웨어에서 이미 처리했지만, 필요 시 추가 검증)
-        # 예: 이 파일을 볼 권한이 있는 부서인지(ABAC) 체크
-        # DB에서 해당 ID의 파일 정보를 가져오고, 없으면 404 에러 반환
-        file_obj = get_object_or_404(MessageFile, id=file_id)
-
-        # 실제 파일 경로를 가져옴
-        file_full_path = file_obj.file_path
-        # 3. 파일 스트리밍 준비 (예시: 로컬 파일 혹은 스토리지 연결)
-        # 실제 환경에서는 스마트하게 Chunk 단위로 읽어야 서버 메모리가 터지지 않습니다.
-        def file_iterator(file_path, chunk_size=8192):
-            with open(file_path, 'rb') as f:
-                while True:
-                    chunk = f.read(chunk_size)
-                    if not chunk:
-                        break
-                    yield chunk
-
-        # 4. 감사 로그 기록
-        record_audit_log(request, "FILE_DOWNLOAD", details={"file_id": file_id})
-
-        # 5. 스트리밍 응답 (사용자는 파일의 실제 URL을 알 수 없음)
-        file_path = "/path/to/secure/storage/file.pdf" # 예시 경로
-        content_type, _ = mimetypes.guess_type(file_path)
+    attached_files = message.files.all()
         
-        response = StreamingHttpResponse(
-            file_iterator(file_path),
-            content_type=content_type or 'application/octet-stream'
-        )
-        response['Content-Disposition'] = f'attachment; filename="downloaded_file.pdf"'
-        return response
-# Create your views here.
+    context = {
+        'message': message,
+        'files': attached_files
+    }
+    
+    return render(request, 'messenger/read_message.html', context)
+
+
+@login_required(login_url='login')
+def delete_message(request, message_id):
+    """
+    쪽지를 삭제합니다. 보안을 위해 오직 '받는 사람(나)'만 삭제할 수 있습니다.
+    """
+    message = get_object_or_404(Message, id=message_id, receiver=request.user)
+    message.delete()
+    messages.success(request, "쪽지가 삭제되었습니다.")
+    return redirect('messenger:inbox')

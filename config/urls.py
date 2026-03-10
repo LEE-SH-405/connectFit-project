@@ -19,8 +19,9 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     
     # 2. 화면 및 핵심 기능 (해준 님 작업)
-    path('', include('base.urls')),             # 기존 랜딩/대시보드 화면
+    path('', include('base.urls')),               # 기존 랜딩/대시보드 화면
     path('community/', include('community.urls')), # 커뮤니티 앱 화면
+    path('reservation/', include('reservation.urls')), # ✨ 새로 추가된 시설 예약 화면
     
     # 3. API 및 보안 통신 (팀원 작업)
     path('health/', include('security.urls_health')),  # 건강 체크 엔드포인트
@@ -32,6 +33,8 @@ urlpatterns = [
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'), # 스키마 다운로드
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'), # Swagger UI
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),       # Redoc
+    # ✨ message/ 로 시작하는 주소는 messenger 앱에서 처리하도록 넘깁니다!
+    path('message/', include('messenger.urls')),
 ]
 
 # 5. 미디어 파일 설정 (해준 님 작업)

@@ -1,0 +1,150 @@
+{% extends "base/base.html" %}
+
+{% block title %}관리자 - 승인 대기 목록{% endblock %}
+
+{% block content %}
+<style>
+    /* 페이지 전체 컨테이너 */
+    .admin-res-wrapper {
+        padding: 40px;
+        background-color: #f4f7f6;
+        min-height: calc(100vh - 60px);
+    }
+
+    .admin-res-card {
+        background: #fff;
+        border-radius: 10px;
+        padding: 30px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .page-title {
+        font-weight: 700;
+        color: #333;
+        margin-bottom: 25px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f1f1f1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    /* 테이블 디자인 */
+    .custom-table th {
+        background-color: #f8f9fa;
+        color: #455a64;
+        font-weight: 700;
+        padding: 15px;
+        border-bottom: 2px solid #dee2e6;
+        white-space: nowrap;
+    }
+
+    .custom-table td {
+        padding: 20px 15px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f1f1;
+        color: #546e7a;
+    }
+
+    /* 버튼 디자인 */
+    .btn-approve {
+        background-color: #198754;
+        color: white;
+        border: none;
+        padding: 6px 14px;
+        border-radius: 5px;
+        font-size: 13px;
+        font-weight: bold;
+        transition: 0.2s;
+        margin-right: 5px;
+    }
+    .btn-approve:hover { background-color: #157347; color: white; }
+
+    .btn-reject {
+        background-color: white;
+        color: #dc3545;
+        border: 1px solid #dc3545;
+        padding: 5px 14px;
+        border-radius: 5px;
+        font-size: 13px;
+        font-weight: bold;
+        transition: 0.2s;
+    }
+    .btn-reject:hover { background-color: #dc3545; color: white; }
+</style>
+
+<div class="admin-res-wrapper">
+    
+    {% if messages %}
+    <div style="max-width: 1200px; margin: 0 auto 20px;">
+        {% for message in messages %}
+            <div class="alert alert-{% if message.tags == 'warning' %}danger{% else %}success{% endif %} alert-dismissible fade show shadow-sm" role="alert">
+                <i class="fas fa-info-circle" style="margin-right: 8px;"></i> {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="admin-res-card">
+        <div class="page-title">
+            <h3 style="margin: 0; font-weight: 700; color: #dc3545;">
+                <i class="fas fa-user-shield" style="margin-right: 10px;"></i>승인 대기 중인 예약
+            </h3>
+            <a href="{% url 'reservation:calendar' %}" class="btn btn-outline-secondary" style="font-weight: 600;">
+                <i class="fas fa-arrow-left" style="margin-right: 5px;"></i>달력으로 돌아가기
+            </a>
+        </div>
+
+        {% if reservations %}
+            <div class="table-responsive">
+                <table class="table custom-table text-center">
+                    <thead>
+                        <tr>
+                            <th style="width: 10%;">신청자</th>
+                            <th style="width: 15%;">예약 날짜</th>
+                            <th style="width: 15%;">시간</th>
+                            <th style="width: 20%;">시설명</th>
+                            <th style="width: 20%;">사용 목적</th>
+                            <th style="width: 20%;">승인/거절 처리</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for res in reservations %}
+                        <tr>
+                            <td class="fw-bold text-dark">{{ res.user.username }}</td>
+                            <td class="fw-bold" style="color: #333;">{{ res.date|date:"Y년 m월 d일" }}</td>
+                            <td style="font-weight: 500;">{{ res.start_time|time:"H:i" }} ~ {{ res.end_time|time:"H:i" }}</td>
+                            <td class="fw-bold" style="color: #0277bd;">{{ res.facility.name }}</td>
+                            <td class="text-start">{{ res.reason }}</td>
+                            <td>
+                                <form action="{% url 'reservation:admin_action' res.id 'approve' %}" method="post" style="display: inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-approve" onclick="return confirm('이 예약을 승인하시겠습니까?');">
+                                        <i class="fas fa-check"></i> 승인
+                                    </button>
+                                </form>
+                                <form action="{% url 'reservation:admin_action' res.id 'reject' %}" method="post" style="display: inline;">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn-reject" onclick="return confirm('정말로 예약을 거절하시겠습니까?');">
+                                        <i class="fas fa-times"></i> 거절
+                                    </button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center" style="padding: 60px 0;">
+                <i class="fas fa-check-circle" style="font-size: 50px; color: #198754; margin-bottom: 20px;"></i>
+                <h5 style="color: #546e7a; font-weight: 600;">모든 예약 요청이 처리되었습니다.</h5>
+                <p style="color: #90a4ae;">현재 대기 중인 예약이 없습니다.</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

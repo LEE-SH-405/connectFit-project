@@ -63,7 +63,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'security.middleware.ZeroTrustMiddleware',
+    #'security.middleware.ZeroTrustMiddleware',
+    'base.middleware.ActiveUserMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'
@@ -78,6 +79,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                # ✨ (여기에 추가!) 사이드바용 실시간 접속자 데이터를 모든 화면에 뿌려줍니다.
+                'base.context_processors.online_users_processor',
             ],
         },
     },
@@ -122,9 +125,21 @@ except:
     pass
 
 # Internationalization
-LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+# ==============================================================================
+# ✨ 국제화 및 시간대(Time Zone) 설정
+# ==============================================================================
+
+# 기본 언어를 한국어로 설정합니다. (관리자 페이지 등에서 유용합니다)
+LANGUAGE_CODE = 'ko-kr'
+
+# ✨ 핵심: 장고의 기준 시간을 세계 표준시(UTC)에서 한국 시간(Asia/Seoul)으로 변경합니다!
+TIME_ZONE = 'Asia/Seoul'
+
 USE_I18N = True
+
+# USE_TZ를 True로 두면, DB에는 표준시(UTC)로 안전하게 저장되고 
+# base.html 기반의 템플릿 화면(사용자 눈에 보이는 곳)에 뿌려질 때만 
+# TIME_ZONE에 설정된 한국 시간으로 똑똑하게 자동 변환되어 보여집니다.
 USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
@@ -133,3 +148,23 @@ STATIC_URL = 'static/'
 # --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+
+# ==============================================================================
+# ✨ 캐시(Cache) 설정 : Redis 연결
+# ==============================================================================
+# 장고의 기본 임시 메모리 대신, 도커에 띄워둔 Redis 컨테이너를 기억 장치로 사용합니다.
+# 실시간 접속 상태(온라인 초록불)를 정확하게 유지하기 위한 필수 설정입니다.
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.redis.RedisCache',
+        # 도커 컴포즈 내부 네트워크에서는 보통 서비스 이름(redis)으로 바로 접근 가능합니다.
+        'LOCATION': 'redis://redis:6379', 
+    }
+}
+
+# ✨ 미디어 파일(사용자 업로드 파일) 설정
+# 브라우저에서 접근할 때 쓸 주소 (/media/파일명)
+MEDIA_URL = '/media/'
+# 실제 서버 컴퓨터 내에 파일이 저장될 물리적 경로
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
