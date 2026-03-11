@@ -1,0 +1,122 @@
+{% extends 'base/base.html' %}
+
+{% block title %}ConnectFit - 쪽지 보내기{% endblock %}
+
+{% block nav_message %}active{% endblock %}
+
+{% block content %}
+<style>
+    .send-wrapper {
+        padding: 40px;
+        background-color: #f4f7f6;
+        min-height: calc(100vh - 60px);
+    }
+
+    .send-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 40px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        max-width: 800px;
+        margin: 0 auto;
+    }
+
+    .page-title {
+        font-size: 24px;
+        font-weight: 700;
+        color: #202124;
+        margin-bottom: 30px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f1f1f1;
+    }
+
+    /* 입력 폼(Form) 스타일 */
+    .form-label {
+        font-weight: 700;
+        color: #455a64;
+        margin-bottom: 10px;
+        display: block;
+    }
+
+    .custom-select, .custom-textarea {
+        width: 100%;
+        padding: 12px 15px;
+        border: 1px solid #ced4da;
+        border-radius: 8px;
+        font-size: 15px;
+        color: #495057;
+        margin-bottom: 25px;
+        transition: border-color 0.2s;
+        box-sizing: border-box; /* 패딩 포함 너비 계산 */
+    }
+
+    .custom-select:focus, .custom-textarea:focus {
+        border-color: #0d6efd;
+        outline: none;
+    }
+
+    .custom-textarea {
+        min-height: 250px;
+        resize: vertical; /* 세로로만 크기 조절 가능 */
+    }
+
+    .btn-submit {
+        background-color: #0d6efd;
+        color: white;
+        padding: 12px 30px;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 700;
+        border: none;
+        cursor: pointer;
+        width: 100%;
+        transition: 0.2s;
+    }
+
+    .btn-submit:hover {
+        background-color: #0b5ed7;
+    }
+    
+    .btn-cancel {
+        display: block;
+        text-align: center;
+        margin-top: 15px;
+        color: #6c757d;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+    .btn-cancel:hover { text-decoration: underline; }
+</style>
+
+<div class="send-wrapper">
+    <div class="send-card">
+        <div class="page-title">
+            <i class="fas fa-paper-plane" style="color: #0d6efd; margin-right: 10px;"></i> 쪽지 보내기
+        </div>
+
+        <form method="POST" action="{% url 'messenger:send_message' %}" enctype="multipart/form-data">
+            {% csrf_token %} 
+            
+            <label for="receiver" class="form-label">받는 사람</label>
+            <select name="receiver_id" id="receiver" class="custom-select" required>
+                <option value="">대상을 선택해 주세요</option>
+                {% for u in users %}
+                    <option value="{{ u.id }}" {% if u.id == target_user_id %}selected{% endif %}>
+                        {{ u.username }} {% if u.email %}({{ u.email }}){% endif %}
+                    </option>
+                {% endfor %}
+            </select>
+
+            <label for="content" class="form-label">쪽지 내용</label>
+            <textarea name="content" id="content" class="custom-textarea" placeholder="보내실 내용을 입력해 주세요." required></textarea>
+
+            <label for="attachment" class="form-label"><i class="fas fa-paperclip"></i> 파일 첨부</label>
+            <input type="file" name="attachment" id="attachment" class="custom-select" style="padding: 8px;">
+
+            <button type="submit" class="btn-submit"><i class="fas fa-envelope"></i> 전송하기</button>
+            <a href="{% url 'messenger:inbox' %}" class="btn-cancel">취소하고 돌아가기</a>
+        </form>
+    </div>
+</div>
+{% endblock %}

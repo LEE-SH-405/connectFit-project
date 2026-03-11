@@ -1,20 +1,173 @@
 {% extends 'base/base.html' %}
 
-{% block title %}메인 대시보드{% endblock %}
+{% block title %}ConnectFit - 메인 대시보드{% endblock %}
+
 {% block nav_dashboard %}active{% endblock %}
 
 {% block content %}
-<div class="content-body" style="padding: 40px;">
-    <div class="page-title" style="font-size: 24px; font-weight: 700; color: #202124; margin-bottom: 10px; display: flex; align-items: center; gap: 10px;">
-        <i class="fas fa-th-large"></i> 대시보드
-    </div>
-    <div class="welcome-msg" style="color: #5f6368; margin-bottom: 40px; font-size: 15px;">
-        안녕하세요, {% if user.is_authenticated %}{{ user.username }}{% else %}방문자{% endif %}님! 오늘도 활기찬 하루 되세요.
+<style>
+    .dashboard-wrapper {
+        padding: 40px;
+        background-color: #f4f7f6;
+        min-height: calc(100vh - 60px);
+    }
+
+    .welcome-section {
+        margin-bottom: 30px;
+    }
+
+    .welcome-text {
+        font-size: 24px;
+        font-weight: 700;
+        color: #202124;
+    }
+
+    .welcome-sub {
+        font-size: 15px;
+        color: #5f6368;
+        margin-top: 5px;
+    }
+
+    /* 대시보드 카드 공통 스타일 */
+    .dashboard-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 25px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        margin-bottom: 25px;
+    }
+
+    .card-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding-bottom: 15px;
+        border-bottom: 1px solid #f1f1f1;
+    }
+
+    .card-title {
+        font-size: 17px;
+        font-weight: 700;
+        color: #202124;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .btn-more {
+        font-size: 13px;
+        font-weight: 600;
+        color: #0d6efd;
+        text-decoration: none;
+    }
+
+    /* ✨ 쪽지 알림 박스 전용 스타일 */
+    .message-alert-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background-color: #e8f0fe;
+        border: 1px solid #d2e3fc;
+        padding: 15px 20px;
+        border-radius: 10px;
+        margin-bottom: 25px;
+    }
+
+    .unread-count-badge {
+        background-color: #dc3545;
+        color: white;
+        padding: 2px 10px;
+        border-radius: 12px;
+        font-weight: 800;
+        font-size: 13px;
+    }
+</style>
+
+<div class="dashboard-wrapper">
+    <div class="welcome-section">
+        <div class="welcome-text"><i class="fas fa-th-large"></i> 대시보드</div>
+        <div class="welcome-sub">안녕하세요, {{ user.username }}님! 오늘도 활기찬 하루 되세요.</div>
     </div>
 
-    <div class="info-box" style="background-color: white; text-align: center; padding: 50px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); margin-top: 20px;">
-        <p style="color: #5f6368; margin-bottom: 20px; font-size: 15px;">생성된 공지사항이 없습니다. 관리자 페이지에서 소식을 추가해주세요.</p>
-        <a href="/admin/" style="background-color: #333; color: white; padding: 10px 20px; border-radius: 6px; font-size: 14px; display: inline-block;">관리자 페이지로 이동</a>
+    {% if unread_message_count > 0 %}
+    <div class="message-alert-box">
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <i class="fas fa-envelope-open-text fa-lg" style="color: #0d6efd;"></i>
+            <span style="font-weight: 600; color: #1967d2;">
+                새로운 쪽지가 <span style="font-size: 18px; color: #dc3545;">{{ unread_message_count }}</span>건 도착했습니다!
+            </span>
+        </div>
+        <a href="{% url 'messenger:inbox' %}" class="btn-more" style="background: #0d6efd; color: white; padding: 6px 15px; border-radius: 6px;">확인하러 가기</a>
+    </div>
+    {% endif %}
+
+    <div class="row">
+        <div class="dashboard-card">
+            <div class="card-header">
+                <div class="card-title"><i class="fas fa-list-alt" style="color: #0d6efd;"></i> 최근 커뮤니티 게시글</div>
+                <a href="{% url 'community:community_main' %}" class="btn-more">전체보기 <i class="fas fa-chevron-right"></i></a>
+            </div>
+            <table class="table text-center" style="font-size: 14px; color: #5f6368;">
+                <thead style="background-color: #f8f9fa;">
+                    <tr>
+                        <th style="width: 15%;">번호</th>
+                        <th style="width: 45%;">제목</th>
+                        <th style="width: 20%;">작성자</th>
+                        <th style="width: 20%;">작성일</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for post in recent_posts %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td class="text-start">{{ post.title|truncatechars:30 }}</td>
+                        <td>{{ post.author.username }}</td>
+                        <td>{{ post.created_at|date:"Y-m-d" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="4" class="py-4 text-muted">최근 작성된 게시글이 없습니다.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="dashboard-card">
+            <div class="card-header">
+                <div class="card-title"><i class="fas fa-calendar-check" style="color: #2e7d32;"></i> 오늘의 시설 예약 현황 ({{ today|date:"m월 d일" }})</div>
+                <a href="{% url 'reservation:calendar' %}" class="btn-more">달력 보기 <i class="fas fa-chevron-right"></i></a>
+            </div>
+            <table class="table text-center" style="font-size: 14px; color: #5f6368;">
+                <thead style="background-color: #f8f9fa;">
+                    <tr>
+                        <th style="width: 25%;">시간</th>
+                        <th style="width: 20%;">시설명</th>
+                        <th style="width: 20%;">예약자</th>
+                        <th style="width: 20%;">사용 목적</th>
+                        <th style="width: 15%;">상태</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for res in today_reservations %}
+                    <tr>
+                        <td>{{ res.start_time|date:"H:i" }} ~ {{ res.end_time|date:"H:i" }}</td>
+                        <td style="color: #0d6efd; font-weight: 600;">{{ res.facility_name }}</td>
+                        <td>{{ res.user.username }}</td>
+                        <td>{{ res.purpose|truncatechars:15 }}</td>
+                        <td>
+                            <span style="background-color: #fff3e0; color: #f57c00; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 700;">승인 대기</span>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="py-4 text-muted">오늘 예정된 예약이 없습니다.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 {% endblock %}

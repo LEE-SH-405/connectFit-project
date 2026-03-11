@@ -1,0 +1,271 @@
+{% extends "base/base.html" %}
+
+{% block content %}
+<style>
+    /* 1. 사이드바 및 전체 레이아웃 보정 */
+    .main-wrapper {
+        display: flex;
+        flex-direction: column;
+        background-color: #f8f9fa;
+        min-height: 100vh;
+    }
+
+    /* 2. 상단 브랜드 바 */
+    .top-brand-bar {
+        background: #fff;
+        padding: 1.2rem 2rem;
+        border-bottom: 1px solid #eee;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+    }
+
+    /* 3. 시설예약 헤더 */
+    .reservation-header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 2rem 2.5rem 1rem 2.5rem;
+    }
+
+    .header-left h2 {
+        font-weight: 800;
+        margin-bottom: 0;
+        font-size: 1.8rem;
+    }
+
+    /* 4. 버튼 그룹 */
+    .header-right-controls {
+        display: flex;
+        align-items: center;
+        gap: 10px; 
+    }
+
+    /* 내 예약 버튼 */
+    .btn-my-res-custom {
+        background-color: #fff;
+        border: 1px solid #adb5bd;
+        color: #495057;
+        font-weight: 600;
+        padding: 7px 16px;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        text-decoration: none;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        transition: background 0.2s;
+    }
+    .btn-my-res-custom:hover {
+        background-color: #f1f3f5;
+        color: #212529;
+    }
+
+    /* 날짜 선택기 폼(Form) 전용 스타일 */
+    .date-nav-group {
+        display: flex;
+        align-items: center;
+        background: #fff;
+        border: 1px solid #adb5bd; 
+        border-radius: 6px;
+        overflow: hidden;
+        margin: 0; 
+    }
+
+    .date-nav-group .btn-arrow {
+        border: none;
+        padding: 5px 12px;
+        background: white;
+        color: #6c757d;
+        font-size: 0.8rem;
+        transition: background 0.2s;
+        text-decoration: none;
+    }
+    
+    .date-nav-group .btn-arrow:hover {
+        background: #f1f1f1;
+    }
+
+    .date-nav-group .current-date {
+        border-left: 1px solid #adb5bd;
+        border-right: 1px solid #adb5bd;
+        display: flex; 
+        align-items: center; 
+        padding: 5px 15px; 
+    }
+
+    /* 드롭다운 화살표를 숨기고 일반 텍스트처럼 보이게 하는 CSS */
+    .hidden-select {
+        appearance: none;
+        -webkit-appearance: none;
+        -moz-appearance: none;
+        border: none;
+        background: transparent;
+        font-weight: 600;
+        color: #495057;
+        font-size: 0.95rem;
+        cursor: pointer;
+        padding: 0;
+        outline: none;
+        text-align: center;
+    }
+    .hidden-select:hover { color: #0d6efd; }
+    
+    .date-separator {
+        font-weight: 600;
+        color: #495057;
+        margin: 0 4px;
+        font-size: 0.95rem;
+    }
+
+    /* 예약하기 버튼 */
+    .btn-reserve-custom {
+        background-color: #0d6efd;
+        border: none;
+        color: white;
+        font-weight: 600;
+        padding: 7px 16px;
+        border-radius: 6px;
+        font-size: 0.9rem;
+    }
+
+    /* 승인대기 버튼 */
+    .btn-pending-custom {
+        background-color: #fff;
+        border: 1px solid #f8d7da;
+        color: #dc3545;
+        font-weight: 600;
+        padding: 7px 16px;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        text-decoration: none; /* 링크 밑줄 제거 */
+        display: inline-block;
+    }
+
+    /* 5. 달력 테이블 영역 */
+    .calendar-wrapper { padding: 0 2.5rem 2rem 2.5rem; }
+    .calendar-card { background: #fff; border: 1px solid #dee2e6; border-radius: 2px; }
+    .calendar-table { table-layout: fixed; width: 100%; margin-bottom: 0; }
+    .calendar-table th { background-color: #fff; padding: 15px; font-weight: 700; text-align: center; border-bottom: 1px solid #eee !important; }
+    .calendar-table td { height: 135px; vertical-align: top; padding: 10px !important; border: 1px solid #eee !important; }
+    .day-box { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 5px; }
+    aside, .sidebar, .col-md-2 { min-width: 240px !important; }
+
+    .res-item-box {
+        font-size: 0.75rem;
+        padding: 4px 6px;
+        margin-top: 4px;
+        background-color: #fff;
+        border: 1px solid #e9ecef;
+        border-radius: 4px;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .status-pending { border-left: 3px solid #ffc107; }
+    .status-approved { border-left: 3px solid #198754; }
+    .status-rejected { border-left: 3px solid #dc3545; }
+</style>
+
+<div class="main-wrapper">
+    <div class="top-brand-bar">
+        <h4 class="fw-bold mb-0">ConnectFit</h4>
+        <div class="position-relative">
+            <i class="bi bi-bell-fill fs-5 text-dark"></i>
+        </div>
+    </div>
+
+    <div class="reservation-header-row">
+        <div class="header-left">
+            <h2>시설예약</h2>
+            <div class="text-muted small">{{ year }}-{{ month|stringformat:"02d" }} (월간)</div>
+        </div>
+        
+        <div class="header-right-controls">
+            <a href="{% url 'reservation:my_reservations' %}" class="btn btn-my-res-custom shadow-sm">
+                <i class="fas fa-list-alt"></i> 내 예약
+            </a>
+
+            <form id="date-nav-form" method="GET" class="date-nav-group shadow-sm">
+                <a href="?year={% if month == 1 %}{{ year|add:'-1' }}{% else %}{{ year }}{% endif %}&month={% if month == 1 %}12{% else %}{{ month|add:'-1' }}{% endif %}" class="btn-arrow">◀</a>
+                
+                <div class="current-date">
+                    <select name="year" onchange="document.getElementById('date-nav-form').submit();" class="hidden-select" title="연도 선택">
+                        {% for y in year_range %}
+                            <option value="{{ y }}" {% if year == y %}selected{% endif %}>{{ y }}</option>
+                        {% endfor %}
+                    </select>
+                    
+                    <span class="date-separator">-</span>
+
+                    <select name="month" onchange="document.getElementById('date-nav-form').submit();" class="hidden-select" title="월 선택">
+                        <option value="1" {% if month == 1 %}selected{% endif %}>01</option>
+                        <option value="2" {% if month == 2 %}selected{% endif %}>02</option>
+                        <option value="3" {% if month == 3 %}selected{% endif %}>03</option>
+                        <option value="4" {% if month == 4 %}selected{% endif %}>04</option>
+                        <option value="5" {% if month == 5 %}selected{% endif %}>05</option>
+                        <option value="6" {% if month == 6 %}selected{% endif %}>06</option>
+                        <option value="7" {% if month == 7 %}selected{% endif %}>07</option>
+                        <option value="8" {% if month == 8 %}selected{% endif %}>08</option>
+                        <option value="9" {% if month == 9 %}selected{% endif %}>09</option>
+                        <option value="10" {% if month == 10 %}selected{% endif %}>10</option>
+                        <option value="11" {% if month == 11 %}selected{% endif %}>11</option>
+                        <option value="12" {% if month == 12 %}selected{% endif %}>12</option>
+                    </select>
+                </div>
+
+                <a href="?year={% if month == 12 %}{{ year|add:'1' }}{% else %}{{ year }}{% endif %}&month={% if month == 12 %}1{% else %}{{ month|add:'1' }}{% endif %}" class="btn-arrow">▶</a>
+            </form>
+            
+            <a href="{% url 'reservation:reserve_create' %}" class="btn btn-reserve-custom shadow-sm">예약하기</a>
+            
+            {% if user.is_superuser %}
+            <a href="{% url 'reservation:admin_pending' %}" class="btn btn-pending-custom shadow-sm">승인대기</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="calendar-wrapper">
+        <div class="calendar-card shadow-sm">
+            <table class="table calendar-table">
+                <thead>
+                    <tr class="text-center">
+                        <th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th class="text-primary">토</th><th class="text-danger">일</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for week in month_days %}
+                    <tr>
+                        {% for day in week %}
+                        <td class="{% if day == 0 %}bg-light opacity-50{% endif %}">
+                            {% if day != 0 %}
+                            <div class="day-box">
+                                <span class="{% if forloop.counter == 6 %}text-primary{% elif forloop.last %}text-danger{% endif %}">{{ day }}</span>
+                                <a href="{% url 'reservation:daily_detail' year month day %}" class="text-muted text-decoration-none fw-bold fs-5 lh-1" title="상세보기">+</a>
+                            </div>
+                            
+                            <div class="res-list mt-1" style="max-height: 90px; overflow-y: auto;">
+                                {% for res in reservations %}
+                                    {% if res.date.day == day %}
+                                    <div class="res-item-box {% if res.status == 'APPROVED' %}status-approved{% elif res.status == 'REJECTED' %}status-rejected{% else %}status-pending{% endif %}">
+                                        <div class="fw-bold text-truncate text-dark">{{ res.facility.name }}</div>
+                                        <div class="text-muted" style="font-size: 0.7rem;">{{ res.start_time|time:"H:i" }}~{{ res.end_time|time:"H:i" }}</div>
+                                        <div style="font-size: 0.7rem; margin-top: 2px;">
+                                            {% if res.status == 'APPROVED' %}<span class="text-success fw-bold">승인</span>
+                                            {% elif res.status == 'REJECTED' %}<span class="text-danger fw-bold">거절</span>
+                                            {% else %}<span class="text-warning text-dark fw-bold">대기</span>{% endif %}
+                                        </div>
+                                    </div>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                            {% endif %}
+                        </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
