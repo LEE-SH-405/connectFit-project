@@ -64,7 +64,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    #'security.middleware.ZeroTrustMiddleware',
+    'security.middleware.ZeroTrustMiddleware',
     'base.middleware.ActiveUserMiddleware',
 ]
 
@@ -114,6 +114,7 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 ALLOWED_INTERNAL_IPS = ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', 'localhost']
 
 import socket
@@ -145,6 +146,7 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
 
 # --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
 MEDIA_URL = '/media/'
