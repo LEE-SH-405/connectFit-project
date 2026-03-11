@@ -115,14 +115,13 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-ALLOWED_INTERNAL_IPS = ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', 'localhost']
+INTERNAL_IPS = ['127.0.0.1', 'localhost']
 
 import socket
 try:
-    # 컨테이너 자신의 IP 대역을 신뢰할 수 있는 대역으로 추가
+    # 컨테이너 자신의 IP와 게이트웨이 IP를 동적으로 INTERNAL_IPS에 추가
     hostname, _, ips = socket.gethostbyname_ex(socket.gethostname())
-    ALLOWED_INTERNAL_IPS.extend([ip[:ip.rfind('.')] + '.1' for ip in ips]) # 게이트웨이 추가
-    ALLOWED_INTERNAL_IPS.append('172.16.0.0/12') # Docker 기본 대역
+    INTERNAL_IPS.extend([ip[:ip.rfind('.')] + '.1' for ip in ips]) 
 except:
     pass
 
