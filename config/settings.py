@@ -47,6 +47,15 @@ INSTALLED_APPS = [
 
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    # 1. 아키텍트님이 만든 스로틀 클래스(방어막)를 전역으로 장착
+    'DEFAULT_THROTTLE_CLASSES': [
+        'security.throttling.GlobalDDoSThrottle',
+    ],
+    
+    # 2. throttling.py에 적어둔 scope('org_chart')와 횟수를 매핑
+    'DEFAULT_THROTTLE_RATES': {
+        'org_chart': '10/minute',
+    }
 }
 
 SPECTACULAR_SETTINGS = {
