@@ -81,9 +81,7 @@ class ApprovalRequestView(views.APIView):
 
 @extend_schema(exclude=True)
 def health_check(request):
-    if not request.user.is_staff:
-        return HttpResponse("Unauthorized", status=401)
-        
+    # ✨ [수정] ALB가 헬스체크를 통과할 수 있도록 is_staff 권한 검사 로직을 삭제했습니다.
     try:
         db_conn = connections['default']
         db_conn.cursor()

@@ -15,6 +15,7 @@ class ZeroTrustMiddleware:
             '/admin/', 
             '/static/', 
             '/', 
+            '/health/',
         ]
 
     def __call__(self, request):
