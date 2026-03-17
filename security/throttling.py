@@ -1,7 +1,7 @@
 from rest_framework.throttling import UserRateThrottle
 from .utils import record_audit_log
 
-class OrgChartThrottle(UserRateThrottle):
+class GlobalDDoSThrottle(UserRateThrottle):
     scope = 'org_chart'
     rate = '10/minute'
     def allow_request(self, request, view):

@@ -41,14 +41,14 @@ class EmployeeOnboardingView(views.APIView):
         return x_forwarded_for.split(',')[0] if x_forwarded_for else request.META.get('REMOTE_ADDR')
 
 from rest_framework.views import APIView
-from security.throttling import OrgChartThrottle # 아까 만든 클래스
+from security.throttling import GlobalDDoSThrottle # 아까 만든 클래스
 
 class OrgChartView(APIView):
     """
     조직도 조회: 내부 임직원 정보 유출 방지를 위해 엄격한 Throttling과 권한 적용
     """
     # 1. 10회/분 초과 시 차단 및 CRITICAL 로그 기록 (기존 유지)
-    throttle_classes = [OrgChartThrottle] 
+    throttle_classes = [GlobalDDoSThrottle] 
     
     # 2. 권한 수정: 인사/보안/감사팀 또는 최소한 권한이 검증된 스태프만 접근
     # 만약 전 직원이 봐야 한다면 IsAuthenticated를 유지하되, 

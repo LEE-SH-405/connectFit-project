@@ -33,9 +33,9 @@
         .nav-item:hover, .nav-item.active { background-color: #81d4fa; color: #01579b; }
         .nav-item.active i { color: #01579b; }
 
-        /* ✨ 서브 메뉴 스타일 (기본적으로 숨김) ✨ */
+        /* 서브 메뉴 스타일 */
         .sub-menu { background-color: rgba(255, 255, 255, 0.2); display: none; overflow: hidden; transition: 0.3s; }
-        .sub-menu.show { display: block; } /* 클릭 시 나타나게 하는 클래스 */
+        .sub-menu.show { display: block; }
         
         .sub-nav-item { display: flex; align-items: center; padding: 10px 25px 10px 55px; color: #546e7a; font-size: 13.5px; font-weight: 500; transition: 0.2s; }
         .sub-nav-item:hover, .sub-nav-item.active { background-color: #81d4fa; color: #01579b; }
@@ -44,7 +44,6 @@
         .menu-divider { border-top: 1px solid #81d4fa; margin: 10px 20px; }
         .menu-title { font-size: 12px; color: #546e7a; margin: 10px 25px 5px; font-weight: bold; }
 
-        /* 쪽지 배지 */
         .msg-badge { background-color: #dc3545; color: white; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 10px; margin-left: auto; }
 
         /* 메인 콘텐츠 영역 */
@@ -117,22 +116,22 @@
                     <i class="fas fa-list-ul"></i> 전체 글 보기
                 </a>
                 
-                {# 통합 관리자 전용 섹션 #}
-                {% if user.is_authenticated and user.role in 'HR,AUDIT,SUPER' %}
+                {# 통합 관리자 전용 섹션 (충돌 해결: 해준 님의 'AUDIT' 포함 로직 + 팀원의 'is_superuser' 로직 통합) #}
+                {% if user.is_authenticated and (user.is_superuser or user.role in 'HR,AUDIT,SUPER') %}
                     <div class="menu-divider"></div>
                     <div class="menu-title">통합 관리자 전용</div>
                     <a href="{% url 'management:hr_audit_dashboard' %}" class="nav-item {% block nav_hr_audit %}{% endblock %}">
                         <i class="fas fa-chart-pie"></i> 통합 관리 대시보드
                     </a>
-                    {% if user.role == 'HR' or user.role == 'SUPER' %}
+                    {% if user.role == 'HR' or user.role == 'SUPER' or user.is_superuser %}
                         <a href="{% url 'users:employee_onboarding' %}" class="nav-item {% block nav_onboarding %}{% endblock %}">
                             <i class="fas fa-user-plus"></i> 신규 사원 등록
                         </a>
                     {% endif %}
                 {% endif %}
-                
-                {# 보안 관리 섹션 #}
-                {% if user.is_authenticated and user.role == 'SECURITY' or user.role == 'SUPER' %}
+
+                {# 보안 관리 섹션 (충돌 해결: 팀원의 '계정 권한 설정' 메뉴 추가 반영) #}
+                {% if user.is_authenticated and (user.is_superuser or user.role == 'SECURITY' or user.role == 'SUPER') %}
                     <div class="menu-divider"></div>
                     <div class="menu-title">보안 관리</div>
                     <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
@@ -140,6 +139,9 @@
                     </a>
                     <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
                         <i class="fas fa-shield-alt"></i> 보안 승인
+                    </a>
+                    <a href="{% url 'security:role_management' %}" class="nav-item {% block nav_security_roles %}{% endblock %}">
+                        <i class="fas fa-id-badge"></i> 계정 권한 설정
                     </a>
                 {% endif %}
             </div>
@@ -183,10 +185,7 @@
             const chevron = parentMenu.querySelector('.fa-chevron-down');
 
             parentMenu.addEventListener('click', function() {
-                // 서브 메뉴 열기/닫기 토글
                 const isShow = subMenu.classList.toggle('show');
-                
-                // 화살표 아이콘 회전 효과
                 if (isShow) {
                     chevron.style.transform = 'rotate(180deg)';
                     parentMenu.classList.add('active');
@@ -194,12 +193,9 @@
                     chevron.style.transform = 'rotate(0deg)';
                     parentMenu.classList.remove('active');
                 }
-                
-                // 애니메이션 효과
                 chevron.style.transition = '0.3s';
             });
 
-            // 현재 페이지가 하위 메뉴 중 하나라면 자동으로 열어두기
             if (window.location.href.includes('management/')) {
                 subMenu.classList.add('show');
                 chevron.style.transform = 'rotate(180deg)';

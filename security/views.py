@@ -15,11 +15,14 @@ from django.utils.dateparse import parse_date
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView
 import csv
-
+from django.contrib.auth import get_user_model
+User = get_user_model()
 from .models import AuditLog, ApprovalRequest
 from .serializers import AuditLogSerializer, ApprovalRequestSerializer
 from .permissions import IsSecurityTeam, IsAuditTeam
 from .registry import APPROVAL_HANDLERS
+from django.shortcuts import get_object_or_404
+from .models import AllowedIP
 
 class AuditLogListView(views.APIView):
     permission_classes = [IsSecurityTeam | IsAuditTeam]
@@ -38,8 +41,13 @@ class ApprovalRequestView(views.APIView):
     def get(self, request):
         """보안팀이 /approvals/ 주소로 접속했을 때"""
         pending_requests = ApprovalRequest.objects.filter(status='PENDING').exclude(maker=request.user)
+        active_ips = AllowedIP.objects.filter(is_active=True).order_by('-created_at')
+
         return Response(
-            {'requests': pending_requests}, 
+            {
+                'requests': pending_requests, 
+                'active_ips': active_ips # ✨ 화면으로 데이터 전달!
+            }, 
             template_name='security/approval_list.html'
         )
     
@@ -81,9 +89,7 @@ class ApprovalRequestView(views.APIView):
 
 @extend_schema(exclude=True)
 def health_check(request):
-    if not request.user.is_staff:
-        return HttpResponse("Unauthorized", status=401)
-        
+    # ✨ [수정] ALB가 헬스체크를 통과할 수 있도록 is_staff 권한 검사 로직을 삭제했습니다.
     try:
         db_conn = connections['default']
         db_conn.cursor()
@@ -159,10 +165,88 @@ class SecurityDashboardView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     permission_classes = [IsSecurityTeam]
     
     def test_func(self):
-        # 보안팀(SECURITY)이나 최고관리자(SUPER)만 접근 가능
+        # ✨ [핵심 해결] 시스템의 주인인 슈퍼유저는 프리패스로 통과시킵니다!
+        if self.request.user.is_superuser or getattr(self.request.user, 'role', None) == 'SUPER':
+            return True
+            
+        # 그 외의 사용자는 기존처럼 보안팀 권한을 검사합니다.
         return IsSecurityTeam().has_permission(self.request, self)
         
     def handle_no_permission(self):
         from django.contrib import messages
         messages.error(self.request, "보안팀 전용 대시보드입니다. 접근 권한이 없습니다.")
         return super().handle_no_permission()
+    
+from django.core.cache import cache
+class RevokeIPView(APIView):
+    permission_classes = [IsSecurityTeam]
+
+    def post(self, request):
+        ip_address = request.data.get('ip_address')
+        
+        if not ip_address:
+            return Response({"error": "차단할 IP 주소를 입력해주세요."}, status=400)
+
+        allowed_ip = get_object_or_404(AllowedIP, ip_address=ip_address, is_active=True)
+        
+        # 1. DB에서 권한 회수 (차단)
+        allowed_ip.is_active = False
+        allowed_ip.save()
+
+        # ✨ 2. [핵심 로직] 레디스(Redis)의 하이패스 기억을 강제로 삭제!
+        cache_key_trusted = f"trusted_ip_{ip_address}"
+        cache.delete(cache_key_trusted)
+
+        # 3. 감사 로그 기록
+        record_audit_log(
+            request, 
+            action="REVOKE_ALLOWED_IP", 
+            level="WARNING",
+            details={"revoked_ip": ip_address, "revoked_by": request.user.username}
+        )
+
+        return Response({"message": f"IP({ip_address})의 접근 권한이 즉시 회수되었습니다."})
+    
+class UserRoleManagementView(APIView):
+    permission_classes = [IsSecurityTeam]
+
+    def get(self, request):
+        users = User.objects.filter(is_superuser=False).order_by('-date_joined')
+        
+        # ✨ [핵심 수정] DRF의 Response 대신 장고의 기본 render 함수를 사용합니다.
+        # 이렇게 하면 JSON 변환 에러 없이 HTML 템플릿으로 데이터를 예쁘게 밀어 넣을 수 있습니다.
+        return render(request, 'security/role_management.html', {'users': users})
+
+    def post(self, request):
+        # (POST 메서드 안의 로직은 기존 코드 그대로 유지합니다!)
+        user_id = request.data.get('user_id')
+        new_role = request.data.get('role')
+
+        if not user_id or not new_role:
+            return Response({"error": "잘못된 요청입니다."}, status=400)
+        if str(request.user.id) == str(user_id):
+            return Response({"error": "본인 권한 변경 불가─본인 계정의 권한은 스스로 변경할 수 없습니다."}, status=403)
+        if new_role == 'SUPER' and not (request.user.is_superuser or getattr(request.user, 'role', None) == 'SUPER'):
+            return Response({
+                "error": "권한 승격 불가: 총괄 관리자(SUPER) 권한은 기존 총괄 관리자만 부여할 수 있습니다."
+            }, status=403)
+        target_user = get_object_or_404(User, id=user_id)
+        old_role = getattr(target_user, 'role', 'USER')
+
+        target_user.role = new_role
+        target_user.save()
+
+        # 감사 로그 기록
+        record_audit_log(
+            request,
+            action="UPDATE_USER_ROLE",
+            level="WARNING",
+            details={
+                "target_user": target_user.username,
+                "old_role": old_role,
+                "new_role": new_role,
+                "changed_by": request.user.username
+            }
+        )
+
+        return Response({"message": f"{target_user.username}님의 권한이 [{new_role}](으)로 변경되었습니다."})

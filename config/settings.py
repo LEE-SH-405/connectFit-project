@@ -50,6 +50,15 @@ INSTALLED_APPS = [
 
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+    # 1. 아키텍트님이 만든 스로틀 클래스(방어막)를 전역으로 장착
+    'DEFAULT_THROTTLE_CLASSES': [
+        'security.throttling.GlobalDDoSThrottle',
+    ],
+    
+    # 2. throttling.py에 적어둔 scope('org_chart')와 횟수를 매핑
+    'DEFAULT_THROTTLE_RATES': {
+        'org_chart': '10/minute',
+    }
 }
 
 SPECTACULAR_SETTINGS = {
@@ -67,7 +76,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    #'security.middleware.ZeroTrustMiddleware',
+    'security.middleware.ZeroTrustMiddleware',
     'base.middleware.ActiveUserMiddleware',
 ]
 
@@ -117,14 +126,14 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-ALLOWED_INTERNAL_IPS = ['127.0.0.1', '10.0.0.0/8', '172.16.0.0/12', 'localhost']
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+INTERNAL_IPS = ['127.0.0.1', 'localhost']
 
 import socket
 try:
-    # 컨테이너 자신의 IP 대역을 신뢰할 수 있는 대역으로 추가
+    # 컨테이너 자신의 IP와 게이트웨이 IP를 동적으로 INTERNAL_IPS에 추가
     hostname, _, ips = socket.gethostbyname_ex(socket.gethostname())
-    ALLOWED_INTERNAL_IPS.extend([ip[:ip.rfind('.')] + '.1' for ip in ips]) # 게이트웨이 추가
-    ALLOWED_INTERNAL_IPS.append('172.16.0.0/12') # Docker 기본 대역
+    INTERNAL_IPS.extend([ip[:ip.rfind('.')] + '.1' for ip in ips]) 
 except:
     pass
 
@@ -148,6 +157,7 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
 
 # --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
 MEDIA_URL = '/media/'
