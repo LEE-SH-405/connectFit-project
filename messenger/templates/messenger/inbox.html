@@ -90,6 +90,13 @@
     .btn-delete:hover {
         color: #dc3545;
     }
+
+    /* ✨ 파일 아이콘 전용 스타일 추가 */
+    .file-clip {
+        color: #9aa0a6;
+        margin-left: 6px;
+        font-size: 13px;
+    }
 </style>
 
 <div class="inbox-wrapper">
@@ -115,12 +122,12 @@
         </div>
 
         <div class="table-responsive">
-            <table class="table custom-table text-center mb-0">
+            <table class="table custom-table text-center mb-0" style="width: 100%; border-collapse: collapse;">
                 <thead>
                     <tr>
                         <th style="width: 10%;">상태</th>
                         <th style="width: 20%;">보낸 사람</th>
-                        <th style="width: 40%;">내용</th>
+                        <th style="width: 40%; text-align: left; padding-left: 20px;">내용</th>
                         <th style="width: 20%;">받은 시간</th>
                         <th style="width: 10%;">삭제</th>
                     </tr>
@@ -137,11 +144,17 @@
                                 {% endif %}
                             </td>
                             <td class="fw-bold">{{ msg.sender.username }}</td>
-                            <td class="text-start {% if not msg.is_read %}unread-message{% endif %}">
-                                <a href="{% url 'messenger:read_message' msg.id %}" class="message-link">
+                            
+                            <td class="text-start {% if not msg.is_read %}unread-message{% endif %}" style="text-align: left; padding-left: 20px;">
+                                <a href="{% url 'messenger:read_message' msg.id %}" class="message-link" style="display: inline-block;">
                                     {{ msg.content|truncatechars:30 }}
+                                    
+                                    {% if msg.files.all %}
+                                        <i class="fas fa-paperclip file-clip" title="첨부파일 있음"></i>
+                                    {% endif %}
                                 </a>
                             </td>
+                            
                             <td>{{ msg.sent_at|date:"Y-m-d H:i" }}</td>
                             <td>
                                 <a href="{% url 'messenger:delete_message' msg.id %}" 
@@ -154,8 +167,8 @@
                         {% endfor %}
                     {% else %}
                         <tr>
-                            <td colspan="5" class="py-5 text-muted">
-                                <i class="fas fa-inbox fa-3x mb-3 text-light"></i><br>
+                            <td colspan="5" class="py-5 text-muted" style="padding: 50px 0;">
+                                <i class="fas fa-inbox fa-3x mb-3" style="color: #dee2e6; font-size: 3em; margin-bottom: 15px; display: block;"></i>
                                 도착한 쪽지가 없습니다.
                             </td>
                         </tr>
@@ -169,7 +182,7 @@
 
 {% block extra_js %}
 <script>
-    // ✨ 알림창 관리 스크립트
+    // ✨ 해준 님의 알림창 관리 스크립트 완벽 보존
     window.addEventListener('load', function() {
         const alerts = document.querySelectorAll('.django-alert');
         

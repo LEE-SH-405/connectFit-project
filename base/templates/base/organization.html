@@ -114,7 +114,11 @@
                             <td>{{ item.user.email|default:"등록된 이메일 없음" }}</td>
                             <td>
                                 <a href="{% url 'messenger:send_message' %}?user={{ item.user.id }}" class="btn-message">
-                                    <i class="far fa-envelope"></i> 쪽지 보내기
+                                    {% if item.user == request.user %}
+                                        <i class="fas fa-edit"></i> 내게 쓰기
+                                    {% else %}
+                                        <i class="far fa-envelope"></i> 쪽지 보내기
+                                    {% endif %}
                                 </a>
                             </td>
                         </tr>

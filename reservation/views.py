@@ -11,6 +11,8 @@ from .forms import ReservationForm
 def is_admin(user):
     return user.is_authenticated and user.is_superuser
 
+# 1. 메인 달력 화면
+@login_required(login_url='base:login')
 def calendar_view(request):
     # ✨ 수정: 달력 기준 시간도 한국 시간(localtime)으로 맞춥니다.
     now = timezone.localtime()
@@ -37,6 +39,8 @@ def calendar_view(request):
     }
     return render(request, 'reservation/calendar.html', context)
 
+# 2. 예약 생성 (신청)
+@login_required(login_url='base:login')
 def reserve_create(request):
     if request.method == 'POST':
         form = ReservationForm(request.POST)
@@ -97,8 +101,9 @@ def reserve_create(request):
     
     return render(request, 'reservation/reserve_create.html', {'form': form})
 
+# 3. 예약 수정
 # ✨ 내 예약 수정 기능 추가 (대기 중인 예약만 수정 가능)
-@login_required
+@login_required(login_url='base:login')
 def reserve_edit(request, reservation_id):
     reservation = get_object_or_404(Reservation, id=reservation_id, user=request.user)
     
@@ -123,7 +128,8 @@ def reserve_edit(request, reservation_id):
     # 예약 신청 페이지(reserve_create.html)를 똑같이 사용하되 '수정 모드'임을 알림
     return render(request, 'reservation/reserve_create.html', {'form': form, 'is_edit': True})
 
-# 해당 날짜의 예약 상세 내역을 보여주는 뷰 추가
+# 4. 날짜별 예약 상세
+@login_required(login_url='base:login')
 def daily_detail(request, year, month, day):
     # url에서 받은 연, 월, 일로 날짜 객체 생성
     selected_date = datetime(year, month, day).date()
@@ -137,8 +143,8 @@ def daily_detail(request, year, month, day):
     }
     return render(request, 'reservation/daily_detail.html', context)
 
-
-@login_required
+# 5. 내 예약 목록 보기
+@login_required(login_url='base:login')
 def my_reservations(request):
     """
     로그인한 사용자(request.user)가 신청한 예약만 필터링해서 보여주는 뷰입니다.
@@ -149,7 +155,8 @@ def my_reservations(request):
     
     return render(request, 'reservation/my_reservations.html', {'reservations': reservations})
 
-@login_required
+# 6. 예약 취소
+@login_required(login_url='base:login')
 def cancel_reservation(request, reservation_id):
     """
     예약을 취소(삭제)하는 뷰입니다.

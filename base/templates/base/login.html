@@ -16,7 +16,7 @@
         .form-control { width: 100%; padding: 12px; border: 1px solid #dadce0; border-radius: 6px; font-size: 14px; box-sizing: border-box; }
         .form-control:focus { outline: none; border-color: #1a73e8; }
         
-        /* 🚨 에러 메시지 스타일 (새로 추가됨) */
+        /* 🚨 에러 메시지 스타일 */
         .error-msg { color: #d93025; background-color: #fce8e6; padding: 10px; border-radius: 6px; font-size: 13px; margin-bottom: 20px; text-align: left; font-weight: bold; border: 1px solid #fad2cf; }
         
         /* 버튼 스타일 */
@@ -37,7 +37,7 @@
             {% endfor %}
         {% endif %}
         
-        <form method="POST" action="{% url 'login' %}">
+        <form method="POST" action="{% url 'base:login' %}">
             {% csrf_token %}
             
             <div class="form-group">
@@ -53,7 +53,7 @@
             <button type="submit" class="btn btn-login">로그인</button>
         </form>
         
-        <a href="{% url 'landing' %}" class="btn btn-back">뒤로 가기</a>
+        <a href="{% url 'base:landing' %}" class="btn btn-back">뒤로 가기</a>
     </div>
 </body>
 </html>

@@ -1,0 +1,75 @@
+{% extends "base/base.html" %}
+
+{% block title %}내 업무 요청 현황{% endblock %}
+
+{% block content %}
+<style>
+    .list-wrapper { padding: 40px; background-color: #f4f7f6; min-height: calc(100vh - 60px); }
+    .list-card { background: white; border-radius: 12px; padding: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); max-width: 1000px; margin: 0 auto; }
+    .list-header { border-bottom: 2px solid #e1f5fe; margin-bottom: 25px; padding-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+    
+    .table-custom { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    .table-custom th { background: #f8f9fa; padding: 15px; text-align: center; border-bottom: 2px solid #eee; color: #546e7a; font-weight: 700; }
+    .table-custom td { padding: 15px; border-bottom: 1px solid #f1f1f1; text-align: center; color: #455a64; }
+    
+    .req-link { color: #0288d1; font-weight: 600; text-decoration: none; }
+    .req-link:hover { text-decoration: underline; color: #01579b; }
+
+    /* 상태별 배지 스타일 */
+    .status-badge { padding: 5px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; }
+    .status-PENDING { background: #fff3e0; color: #ef6c00; }     /* 접수 대기 */
+    .status-IN_PROGRESS { background: #e3f2fd; color: #1976d2; } /* 처리 중 */
+    .status-COMPLETED { background: #e8f5e9; color: #2e7d32; }   /* 완료 */
+    .status-REJECTED { background: #ffe9e9; color: #d32f2f; }    /* 반려 */
+</style>
+
+<div class="list-wrapper">
+    <div class="list-card">
+        <div class="list-header">
+            <div>
+                <h3 style="margin: 0; color: #01579b;"><i class="fas fa-list-ul me-2"></i>내 업무 요청 현황</h3>
+                <p style="color: #78909c; margin: 5px 0 0; font-size: 14px;">타 부서에 요청한 내역과 처리 상태를 확인할 수 있습니다.</p>
+            </div>
+            <a href="{% url 'management:request_create' %}" style="background-color: #0288d1; color: white; padding: 10px 20px; border-radius: 8px; font-size: 14px; font-weight: 700;">
+                <i class="fas fa-plus me-1"></i> 새 요청 작성
+            </a>
+        </div>
+
+        <table class="table-custom">
+            <thead>
+                <tr>
+                    <th style="width: 15%;">수신 부서</th>
+                    <th style="width: 50%;">요청 제목</th>
+                    <th style="width: 20%;">작성 일시</th>
+                    <th style="width: 15%;">진행 상태</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for req in my_requests %}
+                <tr>
+                    <td><strong>{{ req.get_target_department_display }}</strong></td>
+                    <td style="text-align: left;">
+                        <a href="{% url 'management:request_detail' req.id %}" class="req-link">
+                            {{ req.title }}
+                        </a>
+                    </td>
+                    <td style="color: #90a4ae;">{{ req.created_at|date:"Y-m-d H:i" }}</td>
+                    <td>
+                        <span class="status-badge status-{{ req.status }}">
+                            {{ req.get_status_display }}
+                        </span>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" style="padding: 80px; color: #90a4ae; text-align: center;">
+                        <i class="fas fa-info-circle fa-2x mb-3"></i><br>
+                        아직 요청한 내역이 없습니다.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

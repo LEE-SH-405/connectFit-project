@@ -64,11 +64,35 @@
         min-height: 200px;
         white-space: pre-wrap; /* 사용자가 엔터 친 줄바꿈을 그대로 살려줍니다. */
         background-color: white;
+        margin-bottom: 20px; /* ✨ 하단 간격 추가 */
+    }
+
+    /* ✨ 새로 추가된 이미지 미리보기 스타일 */
+    .image-preview-wrapper {
+        text-align: center;
+        background-color: #f8f9fa;
+        padding: 20px;
+        border-radius: 8px;
+        border: 1px dashed #ced4da;
+        margin-bottom: 20px;
+    }
+    .image-preview-wrapper img {
+        max-width: 100%;
+        max-height: 400px; /* 쪽지함 특성상 이미지를 조금 더 작게 제한 */
+        border-radius: 6px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        margin-top: 10px;
+    }
+    .preview-title {
+        font-size: 13px;
+        color: #6c757d;
+        font-weight: 700;
+        margin-bottom: 10px;
+        text-align: left;
     }
 
     /* ✨ 첨부파일 영역 스타일 */
     .file-attachment-box {
-        margin-top: 20px;
         padding: 15px 20px;
         background-color: #f1f3f5;
         border-radius: 8px;
@@ -131,18 +155,28 @@
         <div class="content-box">{{ message.content }}</div>
 
         {% if files %}
-        <div class="file-attachment-box">
-            <div style="font-size: 13px; color: #6c757d; margin-bottom: 8px; font-weight: 700;">
-                <i class="fas fa-paperclip"></i> 첨부파일 ({{ files|length }}개)
-            </div>
             {% for f in files %}
-            <div style="margin-bottom: 5px;">
-                <a href="{{ f.file.url }}" class="file-link" download>
-                    <i class="far fa-file-alt"></i> {{ f.file_name }}
-                </a>
-            </div>
+                {% with file_url=f.file.url|lower %}
+                    {% if ".jpg" in file_url or ".jpeg" in file_url or ".png" in file_url or ".gif" in file_url or ".webp" in file_url %}
+                    <div class="image-preview-wrapper">
+                        <div class="preview-title"><i class="far fa-image"></i> 첨부 이미지 미리보기 ({{ f.file_name }})</div>
+                        <img src="{{ f.file.url }}" alt="첨부 이미지">
+                    </div>
+                    {% endif %}
+                {% endwith %}
             {% endfor %}
-        </div>
+            <div class="file-attachment-box">
+                <div style="font-size: 13px; color: #6c757d; margin-bottom: 8px; font-weight: 700;">
+                    <i class="fas fa-paperclip"></i> 첨부파일 ({{ files|length }}개)
+                </div>
+                {% for f in files %}
+                <div style="margin-bottom: 5px;">
+                    <a href="{{ f.file.url }}" class="file-link" download>
+                        <i class="far fa-file-alt"></i> {{ f.file_name }}
+                    </a>
+                </div>
+                {% endfor %}
+            </div>
         {% endif %}
 
         <div class="action-buttons">

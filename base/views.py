@@ -1,4 +1,4 @@
-from django.shortcuts import render, redirect
+from django.shortcuts import render, redirect, get_object_or_404
 # 기존 login 옆에 logout 도구를 추가로 가져옵니다!
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages # 에러 메시지를 띄우기 위한 도구입니다.
@@ -15,6 +15,12 @@ from django.utils import timezone
 from community.models import Post
 from reservation.models import Reservation
 
+# ==============================================================================
+# ✨ (새로 추가됨) 현재 앱(base)의 모델과 폼을 불러옵니다.
+# ==============================================================================
+from .models import ServiceRequest, Attendance
+from .forms import ServiceRequestForm
+
 # 현재 장고 프로젝트에 연결된 유저 모델(DB)을 안전하게 가져옵니다.
 User = get_user_model()
 
@@ -27,7 +33,7 @@ def main(request):
     """
     ✨ 여기가 바로 대시보드(로비) 역할을 하는 메인 뷰입니다!
     로그인 성공 시, 혹은 둘러보기를 눌렀을 때 갈 메인 페이지입니다.
-    여기에 커뮤니티 최신 글과 오늘의 예약 현황을 함께 보냅니다.
+    게시판 최신 글과 오늘의 예약 현황을 함께 보냅니다.
     """
     # 1. 현재 시간과 오늘 날짜 구하기 (✨ timezone.localtime()으로 한국 시간에 맞춥니다!)
     now = timezone.localtime()
@@ -65,7 +71,8 @@ def login_page(request):
             # 3. 일치하는 유저가 있다면(성공), 진짜로 로그인 상태를 만들어 줍니다.
             login(request, user)
             # 4. 로그인이 완료되었으니 대시보드(main) 화면으로 보냅니다!
-            return redirect('main')
+            # ✨ (수정됨) 네임스페이스 'base:'를 추가했습니다.
+            return redirect('base:main')
         else:
             # 5. 아이디나 비밀번호가 틀렸다면(실패), 화면에 띄워줄 에러 메시지를 장전합니다.
             messages.error(request, '아이디 또는 비밀번호가 올바르지 않습니다.')
@@ -77,13 +84,15 @@ def logout_user(request):
     # 장고의 logout 도구를 사용해 현재 브라우저의 로그인 상태를 지워버립니다.
     logout(request)
     # 로그아웃이 완료되면 다시 첫 화면(랜딩 페이지)으로 돌려보냅니다.
-    return redirect('landing')
+    # ✨ (수정됨) 네임스페이스 'base:'를 추가했습니다.
+    return redirect('base:landing')
 
 
 # ==============================================================================
-# ✨ (새로 추가됨) 조직도 화면 전용 뷰
+# ✨ (기존 유지) 조직도 화면 전용 뷰
 # ==============================================================================
-@login_required(login_url='login')
+# ✨ (수정됨) 로그인 주소에 네임스페이스 'base:'를 추가했습니다.
+@login_required(login_url='base:login')
 def organization_chart(request):
     """
     프로젝트에 가입된 모든 유저 목록(조직도)을 보여줍니다.
@@ -111,3 +120,37 @@ def organization_chart(request):
     
     # 조직도 화면(HTML)으로 데이터를 넘겨줍니다.
     return render(request, 'base/organization.html', context)
+
+
+# ==============================================================================
+# ✨ (새로 추가됨) 인사팀 행정 요청 전용 뷰
+# ==============================================================================
+# ✨ (수정됨) 로그인 주소에 네임스페이스 'base:'를 추가했습니다.
+@login_required(login_url='base:login')
+def hr_request_list(request):
+    """
+    다른 팀 유저가 인사팀에 계정 생성 등 행정 처리를 요청하는 화면입니다.
+    내가 보낸 요청 목록을 확인하고, 동시에 새로운 요청을 작성할 수 있습니다.
+    """
+    # 1. 내가(로그인한 유저) 보낸 요청들만 최신순으로 가져옵니다.
+    my_requests = ServiceRequest.objects.filter(requester=request.user).order_by('-created_at')
+    
+    # 2. '요청 보내기' 버튼(POST)을 눌렀을 때의 처리
+    if request.method == 'POST':
+        form = ServiceRequestForm(request.POST)
+        if form.is_valid():
+            new_request = form.save(commit=False)
+            new_request.requester = request.user  # 누가 요청했는지 현재 유저로 저장
+            new_request.save()
+            messages.success(request, "인사팀에 행정 요청이 성공적으로 접수되었습니다.")
+            return redirect('base:hr_request_list')
+    else:
+        # 3. 처음 페이지에 들어왔을 때는 빈 입력창(Form)을 보여줍니다.
+        form = ServiceRequestForm()
+
+    context = {
+        'my_requests': my_requests,
+        'form': form
+    }
+    
+    return render(request, 'base/hr_request.html', context)

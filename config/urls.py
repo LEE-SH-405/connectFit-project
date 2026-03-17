@@ -35,6 +35,9 @@ urlpatterns = [
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),       # Redoc
     # ✨ message/ 로 시작하는 주소는 messenger 앱에서 처리하도록 넘깁니다!
     path('message/', include('messenger.urls')),
+
+    # ✨ 방금 만든 management 앱의 주소록을 연결해 줍니다!
+    path('management/', include('management.urls')),
 ]
 
 # 5. 미디어 파일 설정 (해준 님 작업)

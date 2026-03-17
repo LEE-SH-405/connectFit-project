@@ -28,31 +28,30 @@
 
         /* 메뉴 항목 */
         .nav-menu { padding: 10px 0; flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; }
-        .nav-item { display: flex; align-items: center; padding: 12px 25px; color: #455a64; font-size: 15px; font-weight: 500; transition: 0.2s; position: relative; }
+        .nav-item { display: flex; align-items: center; padding: 12px 25px; color: #455a64; font-size: 15px; font-weight: 500; transition: 0.2s; position: relative; cursor: pointer; border: none; background: none; width: 100%; text-align: left; }
         .nav-item i { width: 25px; font-size: 18px; color: #78909c; }
         .nav-item:hover, .nav-item.active { background-color: #81d4fa; color: #01579b; }
         .nav-item.active i { color: #01579b; }
+
+        /* ✨ 서브 메뉴 스타일 (기본적으로 숨김) ✨ */
+        .sub-menu { background-color: rgba(255, 255, 255, 0.2); display: none; overflow: hidden; transition: 0.3s; }
+        .sub-menu.show { display: block; } /* 클릭 시 나타나게 하는 클래스 */
+        
+        .sub-nav-item { display: flex; align-items: center; padding: 10px 25px 10px 55px; color: #546e7a; font-size: 13.5px; font-weight: 500; transition: 0.2s; }
+        .sub-nav-item:hover, .sub-nav-item.active { background-color: #81d4fa; color: #01579b; }
+        .sub-nav-item i { font-size: 12px; margin-right: 10px; width: 15px; }
+
         .menu-divider { border-top: 1px solid #81d4fa; margin: 10px 20px; }
         .menu-title { font-size: 12px; color: #546e7a; margin: 10px 25px 5px; font-weight: bold; }
 
-        /* ✨ 안 읽은 쪽지 숫자 배지 스타일 (h2 브랜치 내용 보존) */
-        .msg-badge {
-            background-color: #dc3545;
-            color: white;
-            font-size: 10px;
-            font-weight: 800;
-            padding: 2px 6px;
-            border-radius: 10px;
-            margin-left: auto;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
-        }
+        /* 쪽지 배지 */
+        .msg-badge { background-color: #dc3545; color: white; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 10px; margin-left: auto; }
 
         /* 메인 콘텐츠 영역 */
         .main-content { flex-grow: 1; display: flex; flex-direction: column; overflow-y: auto; background-color: #f4f7f6; }
         .top-header { background-color: white; height: 60px; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
         .header-logo { font-size: 18px; font-weight: 700; color: #333; }
 
-        /* 페이지별 추가 CSS */
         {% block extra_css %}{% endblock %}
     </style>
 </head>
@@ -72,36 +71,67 @@
                 {% endif %}
             </div>
             {% if user.is_authenticated %}
-                <a href="{% url 'logout' %}" class="btn-auth btn-logout">로그아웃</a>
+                <a href="{% url 'base:logout' %}" class="btn-auth btn-logout">로그아웃</a>
             {% else %}
-                <a href="{% url 'login' %}" class="btn-auth btn-login">로그인</a>
+                <a href="{% url 'base:login' %}" class="btn-auth btn-login">로그인</a>
             {% endif %}
         </div>
 
         <div class="nav-menu">
             <div style="flex-grow: 1;">
-                <a href="{% url 'main' %}" class="nav-item {% block nav_dashboard %}{% endblock %}"><i class="fas fa-th-large"></i> 대시보드</a>
+                <a href="{% url 'base:main' %}" class="nav-item {% block nav_dashboard %}{% endblock %}">
+                    <i class="fas fa-th-large"></i> 대시보드
+                </a>
                 
-                <a href="{% url 'reservation:calendar' %}" class="nav-item {% block nav_calendar %}{% endblock %}"><i class="fas fa-calendar-alt"></i> 예약/달력</a>
+                <a href="{% url 'reservation:calendar' %}" class="nav-item {% block nav_calendar %}{% endblock %}">
+                    <i class="fas fa-calendar-alt"></i> 예약/달력
+                </a>
+                
                 <a href="{% url 'messenger:inbox' %}" class="nav-item {% block nav_message %}{% endblock %}">
                     <i class="fas fa-envelope"></i> 쪽지함
                     {% if unread_message_count > 0 %}
                         <span class="msg-badge">{{ unread_message_count }}</span>
                     {% endif %}
                 </a>
-                <a href="{% url 'organization' %}" class="nav-item {% block nav_organization %}{% endblock %}"><i class="fas fa-sitemap"></i> 조직도</a>
+                
+                <a href="{% url 'base:organization' %}" class="nav-item {% block nav_organization %}{% endblock %}">
+                    <i class="fas fa-sitemap"></i> 조직도
+                </a>
+                
+                <div class="nav-item" id="requestMenuParent">
+                    <i class="fas fa-exchange-alt"></i> 타부서 업무 요청/응답
+                    <i class="fas fa-chevron-down" style="margin-left: auto; font-size: 12px; color: #90a4ae;"></i>
+                </div>
+                <div class="sub-menu" id="requestSubMenu">
+                    <a href="{% url 'management:request_create' %}" class="sub-nav-item {% block nav_request_create %}{% endblock %}">
+                        <i class="fas fa-pen-nib"></i> 업무요청 페이지
+                    </a>
+                    <a href="{% url 'management:my_request_list' %}" class="sub-nav-item {% block nav_my_requests %}{% endblock %}">
+                        <i class="fas fa-clipboard-list"></i> 내 업무 요청 현황
+                    </a>
+                </div>
                 
                 <div class="menu-divider"></div>
                 <div class="menu-title">게시판</div>
-                <a href="{% url 'community:community_main' %}" class="nav-item {% block nav_board %}{% endblock %}"><i class="fas fa-list-ul"></i> 전체 글 보기</a>
+                <a href="{% url 'community:community_main' %}" class="nav-item {% block nav_board %}{% endblock %}">
+                    <i class="fas fa-list-ul"></i> 전체 글 보기
+                </a>
                 
-                {% if user.is_authenticated and user.role == 'HR' or user.role == 'SUPER' %}
+                {# 통합 관리자 전용 섹션 #}
+                {% if user.is_authenticated and user.role in 'HR,AUDIT,SUPER' %}
                     <div class="menu-divider"></div>
-                    <div class="menu-title">인사 관리</div>
-                    <a href="{% url 'users:employee_onboarding' %}" class="nav-item {% block nav_onboarding %}{% endblock %}">
-                        <i class="fas fa-user-plus"></i> 신규 사원 등록
+                    <div class="menu-title">통합 관리자 전용</div>
+                    <a href="{% url 'management:hr_audit_dashboard' %}" class="nav-item {% block nav_hr_audit %}{% endblock %}">
+                        <i class="fas fa-chart-pie"></i> 통합 관리 대시보드
                     </a>
+                    {% if user.role == 'HR' or user.role == 'SUPER' %}
+                        <a href="{% url 'users:employee_onboarding' %}" class="nav-item {% block nav_onboarding %}{% endblock %}">
+                            <i class="fas fa-user-plus"></i> 신규 사원 등록
+                        </a>
+                    {% endif %}
                 {% endif %}
+                
+                {# 보안 관리 섹션 #}
                 {% if user.is_authenticated and user.role == 'SECURITY' or user.role == 'SUPER' %}
                     <div class="menu-divider"></div>
                     <div class="menu-title">보안 관리</div>
@@ -119,7 +149,6 @@
                     <span><i class="fas fa-circle" style="color: #ffeb3b; font-size: 10px; margin-right: 6px;"></i>접속중</span>
                     <span style="background-color: white; color: #2e7d32; border-radius: 12px; padding: 2px 10px; font-size: 11px; font-weight: 800;">{{ online_count }}명</span>
                 </div>
-                
                 <div style="background-color: white; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 8px 8px; padding: 10px; max-height: 150px; overflow-y: auto;">
                     {% if online_users %}
                         {% for online_user in online_users %}
@@ -132,9 +161,7 @@
                         </div>
                         {% endfor %}
                     {% else %}
-                        <div style="text-align: center; color: #90a4ae; font-size: 12px; padding: 10px 0;">
-                            현재 접속자가 없습니다.
-                        </div>
+                        <div style="text-align: center; color: #90a4ae; font-size: 12px; padding: 10px 0;">현재 접속자가 없습니다.</div>
                     {% endif %}
                 </div>
             </div>
@@ -144,13 +171,43 @@
     <div class="main-content">
         <div class="top-header">
             <div class="header-logo">ConnectFit</div>
-            <div class="header-icons"><i class="fas fa-bell"></i></div>
+            <div class="header-icons"><i class="fas fa-bell" style="font-size: 18px; color: #78909c; cursor: pointer;"></i></div>
         </div>
-
         {% block content %}{% endblock %}
     </div>
 
-    {% block extra_js %}{% endblock %}
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const parentMenu = document.getElementById('requestMenuParent');
+            const subMenu = document.getElementById('requestSubMenu');
+            const chevron = parentMenu.querySelector('.fa-chevron-down');
 
+            parentMenu.addEventListener('click', function() {
+                // 서브 메뉴 열기/닫기 토글
+                const isShow = subMenu.classList.toggle('show');
+                
+                // 화살표 아이콘 회전 효과
+                if (isShow) {
+                    chevron.style.transform = 'rotate(180deg)';
+                    parentMenu.classList.add('active');
+                } else {
+                    chevron.style.transform = 'rotate(0deg)';
+                    parentMenu.classList.remove('active');
+                }
+                
+                // 애니메이션 효과
+                chevron.style.transition = '0.3s';
+            });
+
+            // 현재 페이지가 하위 메뉴 중 하나라면 자동으로 열어두기
+            if (window.location.href.includes('management/')) {
+                subMenu.classList.add('show');
+                chevron.style.transform = 'rotate(180deg)';
+                parentMenu.classList.add('active');
+            }
+        });
+    </script>
+
+    {% block extra_js %}{% endblock %}
 </body>
 </html>

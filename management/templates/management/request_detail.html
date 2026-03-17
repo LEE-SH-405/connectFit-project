@@ -1,0 +1,72 @@
+{% extends "base/base.html" %}
+
+{% block title %}요청 상세 내역{% endblock %}
+
+{% block content %}
+<style>
+    .detail-wrapper { padding: 40px; background-color: #f4f7f6; min-height: calc(100vh - 60px); }
+    .detail-card { background: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); max-width: 900px; margin: 0 auto; overflow: hidden; }
+    .detail-header { background: #0288d1; color: white; padding: 25px 35px; display: flex; justify-content: space-between; align-items: center; }
+    .detail-body { padding: 35px; }
+    .info-label { font-size: 13px; color: #78909c; font-weight: 700; margin-bottom: 5px; }
+    .info-value { font-size: 16px; color: #37474f; margin-bottom: 20px; font-weight: 500; }
+    .content-box { background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: 25px; min-height: 200px; line-height: 1.6; white-space: pre-wrap; }
+    
+    .status-badge { padding: 6px 15px; border-radius: 20px; font-weight: 800; font-size: 12px; }
+    .status-PENDING { background: #fff3e0; color: #ef6c00; }
+    .status-IN_PROGRESS { background: #e3f2fd; color: #1976d2; }
+    .status-COMPLETED { background: #e8f5e9; color: #2e7d32; }
+</style>
+
+<div class="detail-wrapper">
+    <div class="detail-card">
+        <div class="detail-header">
+            <h4 style="margin: 0;"><i class="fas fa-file-alt me-2"></i> 요청 번호 #{{ req.id }}</h4>
+            <span class="status-badge status-{{ req.status }}">{{ req.get_status_display }}</span>
+        </div>
+
+        <div class="detail-body">
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; border-bottom: 1px solid #eee; margin-bottom: 30px; padding-bottom: 10px;">
+                <div>
+                    <div class="info-label">요청자</div>
+                    <div class="info-value">{{ req.requester.username }} (사번: {{ req.requester.employee_id|default:"-" }})</div>
+                </div>
+                <div>
+                    <div class="info-label">수신 부서</div>
+                    <div class="info-value text-primary fw-bold">{{ req.get_target_department_display }}</div>
+                </div>
+                <div>
+                    <div class="info-label">요청 일시</div>
+                    <div class="info-value">{{ req.created_at|date:"Y-m-d H:i" }}</div>
+                </div>
+            </div>
+
+            <div class="info-label">요청 제목</div>
+            <h3 style="color: #263238; margin-bottom: 25px;">{{ req.title }}</h3>
+
+            <div class="info-label">상세 내용</div>
+            <div class="content-box">{{ req.content }}</div>
+
+            {% if user.role == req.target_department or user.is_superuser %}
+            <div style="margin-top: 40px; padding: 25px; background: #f8f9fa; border-radius: 10px; border: 1px dashed #cfd8dc;">
+                <h6 class="fw-bold mb-3"><i class="fas fa-edit me-2"></i>관리자 전용: 처리 상태 변경</h6>
+                <form method="post" class="d-flex gap-2">
+                    {% csrf_token %}
+                    <select name="status" class="form-select" style="width: auto;">
+                        <option value="PENDING" {% if req.status == 'PENDING' %}selected{% endif %}>접수 대기</option>
+                        <option value="IN_PROGRESS" {% if req.status == 'IN_PROGRESS' %}selected{% endif %}>처리 중</option>
+                        <option value="COMPLETED" {% if req.status == 'COMPLETED' %}selected{% endif %}>처리 완료</option>
+                        <option value="REJECTED" {% if req.status == 'REJECTED' %}selected{% endif %}>반려</option>
+                    </select>
+                    <button type="submit" class="btn btn-dark fw-bold">변경사항 저장</button>
+                </form>
+            </div>
+            {% endif %}
+
+            <div style="text-align: center; margin-top: 30px;">
+                <button onclick="history.back()" class="btn btn-outline-secondary px-5">목록으로 돌아가기</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

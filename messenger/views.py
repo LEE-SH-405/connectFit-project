@@ -10,13 +10,15 @@ from .models import Message, MessageFile
 User = get_user_model()
 
 
-@login_required(login_url='login')
+# ✨ (수정됨) login_url을 'base:login'으로 변경하여 NoReverseMatch 에러를 방지합니다.
+@login_required(login_url='base:login')
 def inbox(request):
     """
     ✨ 내가 받은 쪽지들을 보여주는 '받은 쪽지함' 메인 화면입니다.
     """
     # 내(request.user)가 '받는 사람(receiver)'으로 지정된 쪽지만 최신순으로 가져옵니다.
-    msg_list = Message.objects.filter(receiver=request.user)
+    # ✨ (참고) order_by('-created_at') 등을 추가하면 최신순 정렬이 더 확실해집니다.
+    msg_list = Message.objects.filter(receiver=request.user).order_by('-id')
     
     context = {
         # ✨ 핵심 수정: 장고 기본 알림과 겹치지 않게 이름을 변경했습니다.
@@ -26,7 +28,8 @@ def inbox(request):
     return render(request, 'messenger/inbox.html', context)
 
 
-@login_required(login_url='login')
+# ✨ (수정됨) login_url을 'base:login'으로 변경
+@login_required(login_url='base:login')
 def send_message(request):
     """
     ✨ 새로운 쪽지를 작성해서 보내는 기능입니다.
@@ -70,7 +73,8 @@ def send_message(request):
     return render(request, 'messenger/send_message.html', context)
 
 
-@login_required(login_url='login')
+# ✨ (수정됨) login_url을 'base:login'으로 변경
+@login_required(login_url='base:login')
 def read_message(request, message_id):
     """
     특정 쪽지를 클릭했을 때 내용을 보여주고, 첨부파일이 있다면 목록을 함께 불러옵니다.
@@ -91,7 +95,8 @@ def read_message(request, message_id):
     return render(request, 'messenger/read_message.html', context)
 
 
-@login_required(login_url='login')
+# ✨ (수정됨) login_url을 'base:login'으로 변경
+@login_required(login_url='base:login')
 def delete_message(request, message_id):
     """
     쪽지를 삭제합니다. 보안을 위해 오직 '받는 사람(나)'만 삭제할 수 있습니다.

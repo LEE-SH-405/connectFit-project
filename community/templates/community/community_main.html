@@ -1,13 +1,16 @@
 {% extends 'base/base.html' %}
 
 {% block title %}사내 게시판{% endblock %}
+{# 사이드바 메뉴 활성화 상태 유지 #}
 {% block nav_board %}active{% endblock %}
 
 {% block extra_css %}
+<style>
+    /* 해준 님의 기존 스타일 보존 */
     .board-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
     .page-title { font-size: 24px; font-weight: 700; color: #202124; display: flex; align-items: center; gap: 10px; }
     .header-actions { display: flex; gap: 10px; }
-    .btn-action-top { padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: bold; transition: 0.2s; cursor: pointer; display: flex; align-items: center; gap: 6px; border: 1px solid; }
+    .btn-action-top { padding: 10px 20px; border-radius: 6px; font-size: 14px; font-weight: bold; transition: 0.2s; cursor: pointer; display: flex; align-items: center; gap: 6px; border: 1px solid; text-decoration: none; }
     .btn-mypost { background-color: white; color: #1a73e8; border-color: #1a73e8; }
     .btn-write { background-color: #1a73e8; color: white; border-color: #1a73e8; }
     .board-card { background: white; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); overflow: hidden; }
@@ -16,6 +19,15 @@
     .board-table td { padding: 15px; font-size: 14px; color: #3c4043; border-bottom: 1px solid #f1f3f4; }
     .category-label { color: #5f6368; font-size: 13px; font-weight: bold; margin-right: 5px; }
     .empty-board { padding: 60px 20px; color: #9aa0a6; }
+
+    /* ✨ 새로 추가된 파일 아이콘 스타일 */
+    .file-clip-icon {
+        color: #9aa0a6;
+        margin-left: 6px;
+        font-size: 13px;
+        vertical-align: middle;
+    }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -26,11 +38,17 @@
         </div>
         <div class="header-actions">
             {% if is_my_posts %}
-                <a href="{% url 'community:community_main' %}" class="btn-action-top btn-mypost"><i class="fas fa-list"></i> 전체 글 보기</a>
+                <a href="{% url 'community:community_main' %}" class="btn-action-top btn-mypost">
+                    <i class="fas fa-list"></i> 전체 글 보기
+                </a>
             {% else %}
-                <a href="{% url 'community:community_my_posts' %}" class="btn-action-top btn-mypost"><i class="fas fa-user-edit"></i> 내가 쓴 글</a>
+                <a href="{% url 'community:community_my_posts' %}" class="btn-action-top btn-mypost">
+                    <i class="fas fa-user-edit"></i> 내가 쓴 글
+                </a>
             {% endif %}
-            <a href="{% url 'community:community_write' %}" class="btn-action-top btn-write"><i class="fas fa-pen"></i> 글쓰기</a>
+            <a href="{% url 'community:community_write' %}" class="btn-action-top btn-write">
+                <i class="fas fa-pen"></i> 글쓰기
+            </a>
         </div>
     </div>
 
@@ -51,9 +69,16 @@
                     <tr>
                         <td>{{ forloop.revcounter }}</td>
                         <td style="text-align: left;">
-                            <a href="{% url 'community:community_detail' post.id %}">
-                                {% if post.category %}<span class="category-label">[{{ post.category.name }}]</span>{% endif %}
+                            <a href="{% url 'community:community_detail' post.id %}" style="text-decoration: none; color: inherit;">
+                                {% if post.category %}
+                                    <span class="category-label">[{{ post.category.name }}]</span>
+                                {% endif %}
+                                
                                 {{ post.title }}
+
+                                {% if post.file_upload %}
+                                    <i class="fas fa-paperclip file-clip-icon" title="첨부파일 있음"></i>
+                                {% endif %}
                             </a>
                         </td>
                         <td>{{ post.author.username }}</td>
@@ -62,7 +87,7 @@
                     </tr>
                     {% endfor %}
                 {% else %}
-                    <tr><td colspan="5" class="empty-board">글이 없습니다.</td></tr>
+                    <tr><td colspan="5" class="empty-board">등록된 게시글이 없습니다.</td></tr>
                 {% endif %}
             </tbody>
         </table>
