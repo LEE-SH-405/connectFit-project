@@ -13,4 +13,5 @@ urlpatterns = [
     path('approvals/<int:pk>/', views.ApprovalRequestView.as_view(), name='approval_detail'),
     path('dashboard/', views.SecurityDashboardView.as_view(), name='download_page'),
     path('download-api/', views.AuditLogDownloadView.as_view(), name='download_logs'),
+    path('revoke-ip/', views.RevokeIPView.as_view(), name='revoke_ip'),
 ]

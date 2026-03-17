@@ -1,33 +1,53 @@
 {% extends "base/base.html" %}
 
-{% block title %}관리자 페이지{% endblock %}
+{% block title %}보안 감사 대시보드{% endblock %}
 
 {% block extra_css %}
 <style>
     .dashboard-container { padding: 30px; }
-    .stat-card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 25px; }
-    .log-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; }
-    .log-table th { background: #e1f5fe; color: #01579b; padding: 12px; text-align: left; }
-    .log-table td { padding: 12px; border-bottom: 1px solid #eee; font-size: 13px; }
-    .level-critical { color: #d32f2f; font-weight: bold; }
-    .level-warning { color: #f57c00; }
-    .btn-export { background: #0288d1; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; transition: 0.3s; }
+    
+    /* 상단 컨트롤 패널 스타일 */
+    .control-panel { background: white; padding: 20px 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+    .panel-title { margin: 0; color: #333; font-size: 20px; font-weight: 700; }
+    .panel-subtitle { color: #64748b; font-size: 13px; margin-top: 5px; }
+    
+    /* 날짜 필터 및 추출 버튼 영역 */
+    .export-section { display: flex; align-items: center; gap: 10px; background: #f8fafc; padding: 10px 15px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .date-input { border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 10px; font-size: 13px; color: #475569; outline: none; }
+    .date-input:focus { border-color: #0288d1; }
+    .btn-export { background: #0288d1; color: white; border: none; padding: 8px 16px; border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 6px; }
     .btn-export:hover { background: #01579b; }
+
+    /* 테이블 스타일 */
+    .log-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+    .log-table th { background: #e1f5fe; color: #01579b; padding: 14px; text-align: left; font-size: 14px; font-weight: 700; }
+    .log-table td { padding: 14px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #334155; }
+    .level-critical { color: #dc2626; font-weight: 700; background: #fee2e2; padding: 2px 8px; border-radius: 4px; }
+    .level-warning { color: #d97706; font-weight: 700; background: #fef3c7; padding: 2px 8px; border-radius: 4px; }
+    .level-info { color: #0284c7; font-weight: 700; background: #e0f2fe; padding: 2px 8px; border-radius: 4px; }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="dashboard-container">
-    <div class="stat-card" style="display: flex; justify-content: space-between; align-items: center;">
+    <div class="control-panel">
         <div>
-            <h2 style="margin: 0; color: #333;"><i class="fas fa-user-shield"></i> 보안 감사 대시보드</h2>
-            <p style="color: #666; font-size: 14px; margin-top: 5px;">
-                현재 관리자 접속 IP: <strong>{{ request.META.REMOTE_ADDR }}</strong>
+            <h2 class="panel-title"><i class="fas fa-user-shield text-primary me-2"></i>보안 감사 대시보드</h2>
+            <p class="panel-subtitle">
+                현재 접속 IP: <strong>{{ request.META.REMOTE_ADDR }}</strong> | 
+                <span class="text-success"><i class="fas fa-check-circle"></i> 보안망 정상 가동 중</span>
             </p>
         </div>
-        <button class="btn-export" onclick="downloadSecureLog()">
-            <i class="fas fa-file-download"></i> 보안 로그 CSV 추출
-        </button>
+        
+        <div class="export-section">
+            <span style="font-size: 13px; font-weight: 600; color: #475569;">조회 기간</span>
+            <input type="date" id="start_date" class="date-input">
+            <span style="color: #94a3b8;">~</span>
+            <input type="date" id="end_date" class="date-input">
+            <button class="btn-export" onclick="downloadSecureLog()">
+                <i class="fas fa-file-csv"></i> 조건부 추출
+            </button>
+        </div>
     </div>
 
     <table class="log-table">
@@ -35,7 +55,7 @@
             <tr>
                 <th>시간</th>
                 <th>사용자</th>
-                <th>작업</th>
+                <th>작업 내역 (Action)</th>
                 <th>위험도</th>
                 <th>IP 주소</th>
             </tr>
@@ -45,12 +65,12 @@
             <tr>
                 <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
                 <td><strong>{% if log.user %}{{ log.user.username }}{% else %}시스템/익명{% endif %}</strong></td>
-                <td>{{ log.action }}</td>
-                <td class="level-{{ log.level|lower }}">{{ log.level }}</td>
-                <td>{{ log.ip_address }}</td>
+                <td style="font-family: 'Consolas', monospace;">{{ log.action }}</td>
+                <td><span class="level-{{ log.level|lower }}">{{ log.level }}</span></td>
+                <td><code>{{ log.ip_address }}</code></td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" style="text-align: center; padding: 50px;">기록된 보안 로그가 없습니다.</td></tr>
+            <tr><td colspan="5" style="text-align: center; padding: 60px; color: #94a3b8;">기록된 보안 로그가 없습니다.</td></tr>
             {% endfor %}
         </tbody>
     </table>
@@ -59,32 +79,52 @@
 
 {% block extra_js %}
 <script>
-    // [삭제] DOMContentLoaded에서 window.DEVICE_ID를 찾던 불필요한 스크립트 삭제
-
     async function downloadSecureLog() {
-        if (!confirm("보안 로그를 추출하시겠습니까? 이 작업은 감사 로그에 영구히 기록됩니다.")) return;
+        // 1. 화면에서 선택한 날짜 가져오기
+        const startDate = document.getElementById('start_date').value;
+        const endDate = document.getElementById('end_date').value;
+
+        // 2. 날짜 논리 검증 (시작일이 종료일보다 뒤에 있는지 등)
+        if (startDate && endDate && startDate > endDate) {
+            alert("시작일이 종료일보다 늦을 수 없습니다.");
+            return;
+        }
+
+        const msg = startDate || endDate 
+            ? `선택하신 기간(${startDate || '처음'} ~ ${endDate || '현재'})의 로그를 추출하시겠습니까?`
+            : "전체 보안 로그를 추출하시겠습니까? (데이터가 많을 수 있습니다)";
+            
+        if (!confirm(msg)) return;
 
         try {
-            const response = await fetch('{% url "security:download_logs" %}', {
+            // 3. 백엔드로 보낼 URL 조립 (?start_date=...&end_date=...)
+            let fetchUrl = '{% url "security:download_logs" %}?';
+            const params = new URLSearchParams();
+            if (startDate) params.append('start_date', startDate);
+            if (endDate) params.append('end_date', endDate);
+            fetchUrl += params.toString();
+
+            const response = await fetch(fetchUrl, {
                 method: 'GET',
-                headers: {
-                    // [삭제] 'X-Device-ID': window.DEVICE_ID 헤더 완전 삭제
-                    'Accept': 'text/csv'
-                }
+                headers: { 'Accept': 'text/csv' }
             });
 
             if (!response.ok) throw new Error('추출 권한이 없거나 네트워크 오류입니다.');
 
+            // 4. 파일 다운로드 처리
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `Audit_Report_${new Date().toISOString().slice(0,10)}.csv`;
+            
+            // 파일명에 날짜 포함
+            const dateStr = new Date().toISOString().slice(0,10);
+            a.download = `Audit_Report_${startDate || 'ALL'}_to_${endDate || dateStr}.csv`;
+            
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);
             
-            // 성공 알림을 약간 딜레이 주어 UX 개선
             setTimeout(() => alert("로그 추출이 성공적으로 완료되었습니다."), 100);
         } catch (error) {
             alert("오류 발생: " + error.message);
