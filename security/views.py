@@ -224,7 +224,10 @@ class UserRoleManagementView(APIView):
 
         if not user_id or not new_role:
             return Response({"error": "잘못된 요청입니다."}, status=400)
-
+        if new_role == 'SUPER' and not (request.user.is_superuser or getattr(request.user, 'role', None) == 'SUPER'):
+            return Response({
+                "error": "권한 승격 불가: 총괄 관리자(SUPER) 권한은 기존 총괄 관리자만 부여할 수 있습니다."
+            }, status=403)
         target_user = get_object_or_404(User, id=user_id)
         old_role = getattr(target_user, 'role', 'USER')
 
