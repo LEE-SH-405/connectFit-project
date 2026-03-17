@@ -84,8 +84,26 @@ class ZeroTrustMiddleware:
 
     # --- 유틸리티 메서드들 ---
     def get_client_ip(self, request):
-        x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
-        return x_forwarded_for.split(',')[0] if x_forwarded_for else request.META.get('REMOTE_ADDR')
+            """
+            ✨ [핵심 튜닝] AWS ALB 및 Proxy 체인 환경에서의 IP 위조 방어
+            클라이언트가 위조한 가짜 IP가 맨 앞에 오더라도, 
+            ALB가 보증하는 '진짜 공인 IP'를 뒤에서부터 역추적하여 찾아냅니다.
+            """
+            x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+            if x_forwarded_for:
+                ips = [ip.strip() for ip in x_forwarded_for.split(',')]
+                
+                # 리스트를 뒤에서부터 순회하며 내부망(Private) 대역이 아닌 첫 번째 공인 IP를 찾습니다.
+                for ip in reversed(ips):
+                    if not (ip.startswith('10.') or 
+                            ip.startswith('192.168.') or 
+                            (ip.startswith('172.') and 16 <= int(ip.split('.')[1]) <= 31) or 
+                            ip == '127.0.0.1'):
+                        return ip
+                        
+                # 만약 전부 내부망 IP라면(사내망 테스트 등) 가장 마지막에 붙은 프록시 IP를 반환합니다.
+                return ips[-1]
+            return request.META.get('REMOTE_ADDR')
 
     def verify_session_integrity(self, request, current_ip):
         stored_ip = request.session.get('initial_ip')
