@@ -14,4 +14,5 @@ urlpatterns = [
     path('dashboard/', views.SecurityDashboardView.as_view(), name='download_page'),
     path('download-api/', views.AuditLogDownloadView.as_view(), name='download_logs'),
     path('revoke-ip/', views.RevokeIPView.as_view(), name='revoke_ip'),
+    path('roles/', views.UserRoleManagementView.as_view(), name='role_management'),
 ]

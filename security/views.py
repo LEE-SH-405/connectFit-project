@@ -15,7 +15,8 @@ from django.utils.dateparse import parse_date
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView
 import csv
-
+from django.contrib.auth import get_user_model
+User = get_user_model()
 from .models import AuditLog, ApprovalRequest
 from .serializers import AuditLogSerializer, ApprovalRequestSerializer
 from .permissions import IsSecurityTeam, IsAuditTeam
@@ -205,3 +206,42 @@ class RevokeIPView(APIView):
         )
 
         return Response({"message": f"IP({ip_address})의 접근 권한이 즉시 회수되었습니다."})
+    
+class UserRoleManagementView(APIView):
+    permission_classes = [IsSecurityTeam]
+
+    def get(self, request):
+        users = User.objects.filter(is_superuser=False).order_by('-date_joined')
+        
+        # ✨ [핵심 수정] DRF의 Response 대신 장고의 기본 render 함수를 사용합니다.
+        # 이렇게 하면 JSON 변환 에러 없이 HTML 템플릿으로 데이터를 예쁘게 밀어 넣을 수 있습니다.
+        return render(request, 'security/role_management.html', {'users': users})
+
+    def post(self, request):
+        # (POST 메서드 안의 로직은 기존 코드 그대로 유지합니다!)
+        user_id = request.data.get('user_id')
+        new_role = request.data.get('role')
+
+        if not user_id or not new_role:
+            return Response({"error": "잘못된 요청입니다."}, status=400)
+
+        target_user = get_object_or_404(User, id=user_id)
+        old_role = getattr(target_user, 'role', 'USER')
+
+        target_user.role = new_role
+        target_user.save()
+
+        # 감사 로그 기록
+        record_audit_log(
+            request,
+            action="UPDATE_USER_ROLE",
+            level="WARNING",
+            details={
+                "target_user": target_user.username,
+                "old_role": old_role,
+                "new_role": new_role,
+                "changed_by": request.user.username
+            }
+        )
+
+        return Response({"message": f"{target_user.username}님의 권한이 [{new_role}](으)로 변경되었습니다."})

@@ -111,6 +111,9 @@
                     <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
                         <i class="fas fa-shield-alt"></i> 보안 승인
                     </a>
+                    <a href="{% url 'security:role_management' %}" class="nav-item {% block nav_security_roles %}{% endblock %}">
+                    <i class="fas fa-id-badge"></i> 계정 권한 설정
+                    </a>
                 {% endif %}
             </div>
 

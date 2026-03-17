@@ -9,7 +9,6 @@
     .form-label { font-weight: 600; color: #455a64; font-size: 14px; margin-bottom: 8px; display: block; }
     .form-control-custom { background-color: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 15px; font-size: 14px; transition: 0.3s; }
     .form-control-custom:focus { background-color: #fff; border-color: #81d4fa; box-shadow: 0 0 0 3px rgba(129, 212, 250, 0.2); outline: none; }
-    .json-textarea { font-family: 'Consolas', 'Monaco', monospace; font-size: 13px; color: #01579b; background-color: #e1f5fe; border: 1px dashed #81d4fa; }
     .btn-submit-action { background-color: #01579b; color: white; border: none; padding: 12px 25px; border-radius: 8px; font-weight: 600; transition: 0.2s; }
     .btn-submit-action:hover { background-color: #0277bd; transform: translateY(-1px); }
 </style>
@@ -19,14 +18,16 @@
 <div class="p-4" style="max-width: 1000px; margin: 0 auto;">
     <div class="mb-4">
         <h3 class="fw-bold text-dark mb-1">
-            <i class="fas fa-user-shield me-2 text-primary"></i>신규 임직원 온보딩
+            <i class="fas fa-user-plus me-2 text-primary"></i>신규 임직원 온보딩
         </h3>
-        <p class="text-muted">사내 보안 원칙에 따른 신규 계정 생성 및 권한 할당 프로세스</p>
+        <p class="text-muted">사내 보안 원칙에 따른 신규 계정 생성 (시스템 권한은 보안팀에서 별도 부여)</p>
     </div>
 
     <div class="onboarding-card p-4 p-md-5">
         <form id="onboardingForm">
             {% csrf_token %}
+            
+            <input type="hidden" name="role" value="USER">
             
             <div class="row g-4">
                 <div class="col-md-6">
@@ -47,22 +48,19 @@
                     <input type="password" name="password" class="form-control-custom w-100" required>
                 </div>
 
-                <div class="col-md-12">
-                    <label class="form-label">시스템 권한 (System Role)</label>
-                    <select name="role" class="form-control-custom w-100">
-                        <option value="USER" selected>일반 사용자</option>
-                        <option value="HR">인사팀 (HR)</option>
-                        <option value="SECURITY">보안팀 (Security)</option>
-                        <option value="AUDIT">감사팀 (Audit)</option>
-                    </select>
+                <div class="col-md-4">
+                    <label class="form-label">소속 부서 (Department)</label>
+                    <input type="text" name="dept" class="form-control-custom w-100" placeholder="예: 개발팀, 재무기획팀" required>
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label">직급 (Position)</label>
+                    <input type="text" name="position" class="form-control-custom w-100" placeholder="예: 사원, 수석연구원" required>
                 </div>
 
-                <div class="col-md-12">
-                    <label class="form-label">추가 속성 정보 (ABAC Attributes - JSON)</label>
-                    <textarea name="attributes" class="form-control-custom json-textarea w-100" rows="5">{"dept": "개발팀", "position": "사원", "location": "서울본사"}</textarea>
-                    <div class="mt-2 text-muted small">
-                        <i class="fas fa-info-circle me-1"></i> JSON 형식을 엄수하세요. 이 정보는 보안 정책의 핵심 판단 근거가 됩니다.
-                    </div>
+                <div class="col-md-4">
+                    <label class="form-label">근무 지사 (Location)</label>
+                    <input type="text" name="location" class="form-control-custom w-100" placeholder="예: 서울본사, 도쿄지사" required>
                 </div>
             </div>
 
@@ -71,7 +69,7 @@
                     <i class="fas fa-arrow-left me-2"></i>취소 및 돌아가기
                 </button>
                 <button type="submit" class="btn btn-submit-action shadow-sm">
-                    <i class="fas fa-save me-2"></i>사원 등록 및 보안 로그 생성
+                    <i class="fas fa-save me-2"></i>사원 등록 요청
                 </button>
             </div>
         </form>
@@ -89,20 +87,24 @@
         const formData = new FormData(this);
         const jsonData = Object.fromEntries(formData.entries());
 
-        try {
-            jsonData.attributes = JSON.parse(jsonData.attributes);
-        } catch (err) {
-            showAlert('danger', 'JSON 데이터 형식이 올바르지 않습니다. 중괄호와 따옴표를 확인하세요.');
-            return;
-        }
+        // ✨ [핵심 조립 로직] 개별 필드의 값을 뽑아서 attributes라는 JSON 객체로 합칩니다.
+        jsonData.attributes = {
+            dept: jsonData.dept,
+            position: jsonData.position,
+            location: jsonData.location
+        };
+        
+        // 묶고 난 뒤 남은 불필요한 속성들은 백엔드로 가기 전에 지워줍니다.
+        delete jsonData.dept;
+        delete jsonData.position;
+        delete jsonData.location;
 
         try {
             const response = await fetch("{% url 'users:employee_onboarding' %}", {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'X-CSRFToken': jsonData.csrfmiddlewaretoken,
-                    'X-Device-ID': window.DEVICE_ID // base.html의 보안 로직 활용
+                    'X-CSRFToken': jsonData.csrfmiddlewaretoken
                 },
                 body: JSON.stringify(jsonData)
             });
