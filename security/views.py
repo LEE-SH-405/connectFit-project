@@ -224,6 +224,8 @@ class UserRoleManagementView(APIView):
 
         if not user_id or not new_role:
             return Response({"error": "잘못된 요청입니다."}, status=400)
+        if str(request.user.id) == str(user_id):
+            return Response({"error": "본인 권한 변경 불가─본인 계정의 권한은 스스로 변경할 수 없습니다."}, status=403)
         if new_role == 'SUPER' and not (request.user.is_superuser or getattr(request.user, 'role', None) == 'SUPER'):
             return Response({
                 "error": "권한 승격 불가: 총괄 관리자(SUPER) 권한은 기존 총괄 관리자만 부여할 수 있습니다."
