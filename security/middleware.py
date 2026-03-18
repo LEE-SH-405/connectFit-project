@@ -11,19 +11,20 @@ from .utils import record_audit_log
 class ZeroTrustMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
-        self.exempt_paths = [
-            reverse('login'), 
-            '/admin/', 
-            '/static/', 
-            '/', 
-            '/health/', 
-        ]
+        
         # 미등록 IP 전용 족쇄 (1분 10회)
         self.RATE_LIMIT = 10  
         self.RATE_TIME = 60   
 
     def __call__(self, request):
         # [Step 0] 진짜 클라이언트 IP 추출
+        exempt_paths = [
+            reverse('base:login'), 
+            '/admin/', 
+            '/static/', 
+            '/', 
+            '/health/', 
+        ]
         client_ip = self.get_client_ip(request)
 
         # 정적 파일이나 헬스체크는 검사 없이 초고속 통과
@@ -64,7 +65,7 @@ class ZeroTrustMiddleware:
                 cache.incr(cache_key_limit)
 
         # [Step 3] 예외 경로 통과
-        for path in self.exempt_paths:
+        for path in exempt_paths:
             if request.path == path or (path != '/' and request.path.startswith(path)):
                 return self.get_response(request)
                 
@@ -82,7 +83,7 @@ class ZeroTrustMiddleware:
                     return JsonResponse({"error": "Session anomaly."}, status=401)
                 return self.get_response(request)
             else:
-                return redirect(f"{reverse('login')}?next={request.path}")
+                return redirect(f"{reverse('base:login')}?next={request.path}")
         else:
             # 미등록 IP가 메인/로그인 화면 외의 곳을 찌르면 승인 요청 자동 생성 후 튕겨냄
             payload = {

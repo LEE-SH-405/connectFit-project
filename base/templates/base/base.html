@@ -117,7 +117,7 @@
                 </a>
                 
                 {# 통합 관리자 전용 섹션 (충돌 해결: 해준 님의 'AUDIT' 포함 로직 + 팀원의 'is_superuser' 로직 통합) #}
-                {% if user.is_authenticated and (user.is_superuser or user.role in 'HR,AUDIT,SUPER') %}
+                {% if user.is_authenticated and user.is_superuser or user.role in 'HR,AUDIT,SUPER' %}
                     <div class="menu-divider"></div>
                     <div class="menu-title">통합 관리자 전용</div>
                     <a href="{% url 'management:hr_audit_dashboard' %}" class="nav-item {% block nav_hr_audit %}{% endblock %}">
@@ -131,7 +131,7 @@
                 {% endif %}
 
                 {# 보안 관리 섹션 (충돌 해결: 팀원의 '계정 권한 설정' 메뉴 추가 반영) #}
-                {% if user.is_authenticated and (user.is_superuser or user.role == 'SECURITY' or user.role == 'SUPER') %}
+                {% if user.is_authenticated and user.is_superuser or user.role == 'SECURITY' or user.role == 'SUPER' %}
                     <div class="menu-divider"></div>
                     <div class="menu-title">보안 관리</div>
                     <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
