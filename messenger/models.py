@@ -1,15 +1,21 @@
 from django.db import models
 from django.conf import settings
 
+# ✨ 1. 우리가 만든 암호화 스토리지 엔진을 불러옵니다.
+from security.storage import EncryptedFileSystemStorage
+
+# ✨ 2. 엔진 인스턴스를 하나 만들어 줍니다.
+encrypted_storage = EncryptedFileSystemStorage()
+
 # Create your models here.
 # messenger/models.py
 
 # ==============================================================================
-# ✨ (수정됨) 쪽지에 첨부되는 파일을 관리하는 모델입니다.
+# ✨ 쪽지에 첨부되는 파일을 관리하는 모델입니다.
 # 기존 FilePathField를 실제 업로드가 가능한 FileField로 개선하고 쪽지 모델과 연결했습니다.
 # ==============================================================================
 class MessageFile(models.Model):
-    # 1. (추가됨) 어떤 쪽지에 포함된 파일인지 연결합니다. (Message 모델과 연결)
+    # 1. 어떤 쪽지에 포함된 파일인지 연결합니다. (Message 모델과 연결)
     # 쪽지가 삭제되면 첨부파일 기록도 함께 삭제되도록(CASCADE) 설정했습니다.
     message = models.ForeignKey(
         'Message', 
@@ -23,11 +29,11 @@ class MessageFile(models.Model):
     # 2. 파일 이름 (기존 유지)
     file_name = models.CharField(max_length=255)
 
-    # 3. (수정됨) 실제 파일 저장소
-    # FilePathField 대신 실제 브라우저 업로드를 처리하는 FileField를 사용합니다.
-    # uploads/messenger/년/월/일 폴더에 자동으로 나누어 저장되도록 설정했습니다.
+    # 3. 실제 파일 저장소
+    # ✨ 3. [핵심] storage 옵션에 방금 만든 암호화 엔진을 장착해줍니다!
     file = models.FileField(
         upload_to='messenger/%Y/%m/%d/', 
+        storage=encrypted_storage, 
         verbose_name="실제 파일", 
         null=True
     )

@@ -1,5 +1,7 @@
 from django.db import models
 from django.conf import settings
+from security.storage import EncryptedFileSystemStorage
+encrypted_storage = EncryptedFileSystemStorage()
 
 # 0. 카테고리 모델 (게시판의 종류를 나눕니다)
 class Category(models.Model):
@@ -38,7 +40,12 @@ class Post(models.Model):
     
     # 9. 파일 업로드 (첨부파일 기능을 위한 필드)
     # ✨ upload_to 설정을 통해 서버에 날짜별로 깔끔하게 저장됩니다.
-    file_upload = models.FileField(upload_to='community/files/%Y/%m/%d/', blank=True, verbose_name="첨부파일")
+    file_upload = models.FileField(
+        upload_to='community/files/%Y/%m/%d/', 
+        storage=encrypted_storage, 
+        blank=True, 
+        verbose_name="첨부파일"
+    )
 
     # 4. 작성일
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="작성일")
