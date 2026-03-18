@@ -194,21 +194,19 @@
                     {% endif %}
                 {% endif %}
 
-                {# 보안 관리 섹션 #}
-                {% if user.is_authenticated %}
-                    {% if user.is_superuser or user.role == 'SECURITY' or user.role == 'SUPER' %}
-                        <div class="menu-divider"></div>
-                        <div class="menu-title">보안 관리</div>
-                        <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
-                            <i class="fas fa-shield-alt"></i> 보안 로그 확인
-                        </a>
-                        <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
-                            <i class="fas fa-shield-alt"></i> 보안 승인
-                        </a>
-                        <a href="{% url 'security:role_management' %}" class="nav-item {% block nav_security_roles %}{% endblock %}">
-                            <i class="fas fa-id-badge"></i> 계정 권한 설정
-                        </a>
-                    {% endif %}
+                {# 보안 관리 섹션 (충돌 해결: 팀원의 '계정 권한 설정' 메뉴 추가 반영) #}
+                {% if user.is_authenticated and user.is_superuser or user.role == 'SECURITY' or user.role == 'SUPER' %}
+                    <div class="menu-divider"></div>
+                    <div class="menu-title">보안 관리</div>
+                    <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
+                        <i class="fas fa-shield-alt"></i> 보안 로그 확인
+                    </a>
+                    <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
+                        <i class="fas fa-shield-alt"></i> 보안 승인
+                    </a>
+                    <a href="{% url 'security:role_management' %}" class="nav-item {% block nav_security_roles %}{% endblock %}">
+                        <i class="fas fa-id-badge"></i> 계정 권한 설정
+                    </a>
                 {% endif %}
             </div>
 

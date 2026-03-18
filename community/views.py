@@ -1,8 +1,9 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
-from django.http import HttpResponseForbidden
-# ✨ (수정됨) Comment 모델을 추가로 불러옵니다.
+from django.http import HttpResponseForbidden, HttpResponse, Http404 # ✨ HttpResponse, Http404 추가
 from .models import Post, Category, Comment
+import urllib.parse # ✨ 파일명 인코딩용 추가
+import mimetypes    # ✨ 파일 타입 판별용 추가
 
 # 1. 게시판 메인 화면 (전체 글 보기)
 def community_main(request):
@@ -100,7 +101,7 @@ def community_my_posts(request):
 
 
 # ==============================================================================
-# ✨ 7. 댓글 작성하기 (새로 추가됨)
+# ✨ 7. 댓글 작성하기
 # ==============================================================================
 @login_required(login_url='base:login')
 def comment_create(request, pk):
@@ -120,7 +121,7 @@ def comment_create(request, pk):
     return redirect('community:community_detail', pk=post.id)
 
 # ==============================================================================
-# ✨ 8. 댓글 삭제하기 (새로 추가됨)
+# ✨ 8. 댓글 삭제하기
 # ==============================================================================
 @login_required(login_url='base:login')
 def comment_delete(request, comment_pk):
@@ -137,3 +138,29 @@ def comment_delete(request, comment_pk):
         return HttpResponseForbidden("댓글 삭제 권한이 없습니다.")
         
     return redirect('community:community_detail', pk=post_id)
+
+# ==============================================================================
+# ✨ 9. 첨부파일 보안 다운로드 (복호화) 창구 추가!
+# ==============================================================================
+@login_required(login_url='base:login')
+def secure_post_download(request, post_id):
+    # 1. 어떤 게시글의 파일인지 찾습니다.
+    post = get_object_or_404(Post, id=post_id)
+    
+    if not post.file_upload:
+        raise Http404("첨부파일이 존재하지 않습니다.")
+
+    # 2. 핵심 로직: .open()을 호출하는 순간, 우리가 만든 암호화 스토리지의 _open()이 작동하며 '메모리상에서 복호화'가 일어납니다!
+    file_obj = post.file_upload.open('rb')
+    decrypted_data = file_obj.read()
+
+    # 3. 브라우저가 파일 타입을 인식할 수 있게 해줍니다.
+    content_type, _ = mimetypes.guess_type(post.file_upload.name)
+    response = HttpResponse(decrypted_data, content_type=content_type or 'application/octet-stream')
+
+    # 4. 다운로드될 원본 파일명을 예쁘게 뽑아냅니다. (한글 파일명 깨짐 방지 포함)
+    original_filename = post.file_upload.name.split('/')[-1]
+    encoded_filename = urllib.parse.quote(original_filename.encode('utf-8'))
+    response['Content-Disposition'] = f'attachment; filename*=UTF-8\'\'{encoded_filename}'
+
+    return response

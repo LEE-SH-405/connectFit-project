@@ -184,3 +184,5 @@ CACHES = {
 MEDIA_URL = '/media/'
 # 실제 서버 컴퓨터 내에 파일이 저장될 물리적 경로
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+FILE_ENCRYPTION_KEY = os.environ.get('FILE_ENCRYPTION_KEY')

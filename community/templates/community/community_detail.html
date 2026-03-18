@@ -46,7 +46,7 @@
     .detail-actions { display: flex; justify-content: space-between; padding-top: 25px; border-top: 1px solid #f1f3f4; }
     .btn-delete { background-color: #fce8e6; color: #d93025; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 700; }
 
-    /* ✨ 새로 추가된 이미지 미리보기 스타일 */
+    /* 이미지 미리보기 스타일 */
     .image-preview-box {
         margin-bottom: 20px;
         text-align: center;
@@ -62,7 +62,7 @@
         box-shadow: 0 4px 12px rgba(0,0,0,0.1);
     }
 
-    /* ✨ 기존 댓글 섹션 스타일 보존 */
+    /* 기존 댓글 섹션 스타일 보존 */
     .comment-section { margin-top: 40px; border-top: 2px dashed #e0e0e0; padding-top: 30px; }
     .comment-header { font-size: 18px; font-weight: 700; color: #202124; margin-bottom: 20px; }
     .comment-list { list-style: none; padding: 0; margin: 0 0 30px 0; }
@@ -107,7 +107,7 @@
         {% with file_url=post.file_upload.url|lower %}
             {% if ".jpg" in file_url or ".jpeg" in file_url or ".png" in file_url or ".gif" in file_url or ".webp" in file_url %}
             <div class="image-preview-box">
-                <img src="{{ post.file_upload.url }}" alt="첨부 이미지 미리보기">
+                <img src="{% url 'community:secure_download' post.id %}" alt="첨부 이미지 미리보기">
             </div>
             {% endif %}
         {% endwith %}
@@ -119,8 +119,8 @@
                     <span style="font-size: 14px; font-weight: 500; color: #3c4043;">첨부파일: {{ post.file_upload.name|cut:"community/files/" }}</span>
                 </div>
             </div>
-            <a href="{{ post.file_upload.url }}" class="btn-file" download>
-                <i class="fas fa-download"></i> 다운로드
+            <a href="{% url 'community:secure_download' post.id %}" class="btn-file" download>
+                <i class="fas fa-download"></i> 안전하게 다운로드
             </a>
         </div>
         {% endif %}
