@@ -12,7 +12,10 @@ urlpatterns = [
     path('<int:pk>/delete/', views.community_delete, name='community_delete'),
     path('my-posts/', views.community_my_posts, name='community_my_posts'),
     
-    # ✨ (새로 추가됨) 댓글 작성 및 삭제 주소
+    # 댓글 작성 및 삭제 주소
     path('<int:pk>/comment/create/', views.comment_create, name='comment_create'),
     path('comment/<int:comment_pk>/delete/', views.comment_delete, name='comment_delete'),
+
+    # ✨ (새로 추가됨) 첨부파일 보안 다운로드 전용 주소
+    path('<int:post_id>/download/', views.secure_post_download, name='secure_download'),
 ]
