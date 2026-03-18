@@ -94,10 +94,19 @@ class ZeroTrustMiddleware:
             self._trigger_auto_request(request.user, "UNAUTHORIZED_ACCESS", payload)
             
             record_audit_log(request, "BLOCK_UNAUTHORIZED_ENV", level="CRITICAL")
-            return JsonResponse({
-                "error": "Unapproved environment.",
-                "message": f"등록되지 않은 IP({client_ip})입니다. 보안팀의 승인을 기다려주세요."
-            }, status=403)
+            return HttpResponse(
+                f"""
+                <div style="text-align: center; padding: 100px 20px; font-family: 'Pretendard', sans-serif;">
+                    <h1 style="color: #d93025; font-size: 32px; margin-bottom: 20px;">🚫 접근이 차단되었습니다</h1>
+                    <p style="font-size: 18px; color: #3c4043; line-height: 1.6;">
+                        현재 접속하신 환경은 <b>등록되지 않은 IP ({client_ip})</b> 입니다.<br>
+                        보안팀에 승인 요청이 자동으로 접수되었으니, 승인을 기다려주세요.
+                    </p>
+                    <a href="/" style="display: inline-block; margin-top: 30px; padding: 12px 24px; background-color: #1a73e8; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">메인으로 돌아가기</a>
+                </div>
+                """, 
+                status=403
+            )
 
     # (이하 _trigger_auto_request, get_client_ip, verify_session_integrity 메서드는 기존과 완전히 동일하게 유지합니다.)
 
