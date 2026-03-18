@@ -48,7 +48,7 @@ class ZeroTrustMiddleware:
                 cache.set(cache_key_trusted, False, 3)
 
         # ✨ [Step 2] '미등록 IP'에만 가혹한 DDoS 방어막 가동
-        if not is_ip_trusted and not request.user.is_authenticated:
+        if not is_ip_trusted:
             cache_key_limit = f"ddos_block_{client_ip}"
             req_count = cache.get(cache_key_limit, 0)
 
