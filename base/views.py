@@ -1,156 +1,303 @@
 from django.shortcuts import render, redirect, get_object_or_404
-# 기존 login 옆에 logout 도구를 추가로 가져옵니다!
 from django.contrib.auth import authenticate, login, logout
-from django.contrib import messages # 에러 메시지를 띄우기 위한 도구입니다.
-
-# ✨ (추가됨) 조직도 조회를 위해 권한 확인 도구와 유저 모델 도구를 가져옵니다.
+from django.contrib import messages 
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth import get_user_model
-
-# ✨ (추가됨) 유저의 온라인 상태를 확인하기 위해 캐시(단기 기억 메모리) 도구를 가져옵니다.
 from django.core.cache import cache
-
-# ✨ 날짜 확인 도구와 다른 앱(게시판, 예약)의 모델(DB)을 불러옵니다!
 from django.utils import timezone
 from community.models import Post
 from reservation.models import Reservation
+import csv
+from django.http import HttpResponse
+import datetime
 
-# ==============================================================================
-# ✨ (새로 추가됨) 현재 앱(base)의 모델과 폼을 불러옵니다.
-# ==============================================================================
-from .models import ServiceRequest, Attendance
+# ✨ Notification 모델도 함께 불러옵니다.
+from .models import ServiceRequest, Attendance, Notification
 from .forms import ServiceRequestForm
 
-# 현재 장고 프로젝트에 연결된 유저 모델(DB)을 안전하게 가져옵니다.
 User = get_user_model()
 
 
 def landing(request):
-    # 첫 랜딩 페이지를 보여줍니다.
     return render(request, 'base/landing.html')
 
+@login_required(login_url='base:login')
 def main(request):
-    """
-    ✨ 여기가 바로 대시보드(로비) 역할을 하는 메인 뷰입니다!
-    로그인 성공 시, 혹은 둘러보기를 눌렀을 때 갈 메인 페이지입니다.
-    게시판 최신 글과 오늘의 예약 현황을 함께 보냅니다.
-    """
-    # 1. 현재 시간과 오늘 날짜 구하기 (✨ timezone.localtime()으로 한국 시간에 맞춥니다!)
     now = timezone.localtime()
     today = now.date()
 
-    # 2. 게시판(Post)에서 최신 글 5개 가져오기
     recent_posts = Post.objects.all().order_by('-created_at')[:5]
-
-    # 3. 예약(Reservation)에서 오늘 날짜의 예약만 시간 순으로 가져오기
     today_reservations = Reservation.objects.filter(date=today).order_by('start_time')
+    attendance = Attendance.objects.filter(user=request.user, date=today).first()
 
-    # 4. 화면(main.html)으로 넘겨줄 데이터 꾸러미 만들기
     context = {
         'recent_posts': recent_posts,
         'today_reservations': today_reservations,
+        'attendance': attendance,  
         'today': today,
     }
-
-    # 완성된 데이터를 품고 base/main.html로 이동합니다!
     return render(request, 'base/main.html', context)
 
 
-# --- 🚀 업그레이드된 로그인 백엔드 로직 ---
 def login_page(request):
-    # 1. 사용자가 아이디/비밀번호를 치고 '로그인 버튼(POST)'을 눌렀을 때 작동합니다.
     if request.method == 'POST':
-        # HTML 폼에서 name="username"과 name="password"로 보낸 값을 가로챕니다.
         username_input = request.POST.get('username')
         password_input = request.POST.get('password')
 
-        # 2. 장고의 authenticate 도구로 "이 아이디와 비밀번호가 DB에 있는 게 맞는지" 검사합니다.
         user = authenticate(request, username=username_input, password=password_input)
 
         if user is not None:
-            # 3. 일치하는 유저가 있다면(성공), 진짜로 로그인 상태를 만들어 줍니다.
             login(request, user)
-            # 4. 로그인이 완료되었으니 대시보드(main) 화면으로 보냅니다!
-            # ✨ (수정됨) 네임스페이스 'base:'를 추가했습니다.
             return redirect('base:main')
         else:
-            # 5. 아이디나 비밀번호가 틀렸다면(실패), 화면에 띄워줄 에러 메시지를 장전합니다.
             messages.error(request, '아이디 또는 비밀번호가 올바르지 않습니다.')
 
-    # POST 요청이 아니거나(처음 접속했을 때), 로그인에 실패했을 때는 그냥 다시 로그인 화면을 보여줍니다.
     return render(request, 'base/login.html')
 
 def logout_user(request):
-    # 장고의 logout 도구를 사용해 현재 브라우저의 로그인 상태를 지워버립니다.
     logout(request)
-    # 로그아웃이 완료되면 다시 첫 화면(랜딩 페이지)으로 돌려보냅니다.
-    # ✨ (수정됨) 네임스페이스 'base:'를 추가했습니다.
     return redirect('base:landing')
 
 
-# ==============================================================================
-# ✨ (기존 유지) 조직도 화면 전용 뷰
-# ==============================================================================
-# ✨ (수정됨) 로그인 주소에 네임스페이스 'base:'를 추가했습니다.
 @login_required(login_url='base:login')
 def organization_chart(request):
-    """
-    프로젝트에 가입된 모든 유저 목록(조직도)을 보여줍니다.
-    로그인한 사용자만 접근할 수 있습니다.
-    """
-    # DB에 있는 모든 유저를 가져오되, 관리자(superuser)는 제외하고 이름(username) 순으로 정렬합니다.
     org_users = User.objects.filter(is_active=True).order_by('username')
-    
-    # ✨ 각 유저별로 온라인 상태인지 오프라인 상태인지 짝지어서 리스트를 만듭니다.
     users_with_status = []
     
     for user in org_users:
-        # 캐시에 'seen_아이디' 기록이 남아있다면 최근 5분 내에 활동한 것(온라인)입니다.
         is_online = cache.get(f'seen_{user.username}') is not None
-        
-        # 유저 정보와 온라인 여부를 하나의 세트로 묶어서 저장합니다.
-        users_with_status.append({
-            'user': user,
-            'is_online': is_online
-        })
+        users_with_status.append({'user': user, 'is_online': is_online})
     
-    context = {
-        'users_with_status': users_with_status
-    }
-    
-    # 조직도 화면(HTML)으로 데이터를 넘겨줍니다.
+    context = {'users_with_status': users_with_status}
     return render(request, 'base/organization.html', context)
 
 
 # ==============================================================================
-# ✨ (새로 추가됨) 인사팀 행정 요청 전용 뷰
+# ✨ (사원용) 인사팀 행정 요청 전용 뷰
 # ==============================================================================
-# ✨ (수정됨) 로그인 주소에 네임스페이스 'base:'를 추가했습니다.
 @login_required(login_url='base:login')
 def hr_request_list(request):
-    """
-    다른 팀 유저가 인사팀에 계정 생성 등 행정 처리를 요청하는 화면입니다.
-    내가 보낸 요청 목록을 확인하고, 동시에 새로운 요청을 작성할 수 있습니다.
-    """
-    # 1. 내가(로그인한 유저) 보낸 요청들만 최신순으로 가져옵니다.
     my_requests = ServiceRequest.objects.filter(requester=request.user).order_by('-created_at')
     
-    # 2. '요청 보내기' 버튼(POST)을 눌렀을 때의 처리
     if request.method == 'POST':
         form = ServiceRequestForm(request.POST)
         if form.is_valid():
             new_request = form.save(commit=False)
-            new_request.requester = request.user  # 누가 요청했는지 현재 유저로 저장
+            new_request.requester = request.user
             new_request.save()
             messages.success(request, "인사팀에 행정 요청이 성공적으로 접수되었습니다.")
             return redirect('base:hr_request_list')
     else:
-        # 3. 처음 페이지에 들어왔을 때는 빈 입력창(Form)을 보여줍니다.
         form = ServiceRequestForm()
 
     context = {
         'my_requests': my_requests,
         'form': form
     }
-    
     return render(request, 'base/hr_request.html', context)
+
+
+# ==============================================================================
+# ✨ (관리자용) 전 직원 업무 요청 관리 뷰 (승인/반려 처리 및 알림 발송)
+# ==============================================================================
+@login_required(login_url='base:login')
+def admin_request_manage(request):
+    """ 관리자(HR, SUPER)가 사원들의 요청을 보고 처리하는 페이지입니다. """
+    is_admin = request.user.is_superuser or getattr(request.user, 'role', '') in ['HR', 'SUPER']
+    if not is_admin:
+        messages.error(request, "인사팀 또는 최고 관리자만 접근할 수 있습니다.")
+        return redirect('base:main')
+
+    if request.method == 'POST':
+        req_id = request.POST.get('request_id')
+        new_status = request.POST.get('status')
+        feedback = request.POST.get('admin_feedback', '')
+        
+        target_req = get_object_or_404(ServiceRequest, id=req_id)
+        
+        # 상태가 변경되었을 때만 알림을 보냅니다.
+        status_changed = target_req.status != new_status
+        
+        target_req.status = new_status
+        target_req.admin_feedback = feedback
+        target_req.save()
+        
+        # ✨ 상태가 바뀌었다면 해당 사원에게 알림 객체를 생성합니다.
+        if status_changed:
+            Notification.objects.create(
+                user=target_req.requester,
+                message=f"요청하신 [{target_req.title}] 건의 상태가 '{target_req.get_status_display()}'(으)로 변경되었습니다."
+            )
+
+        messages.success(request, f"[{target_req.title}] 요청이 '{target_req.get_status_display()}' 상태로 변경되었습니다.")
+        return redirect('base:admin_request_manage')
+
+    # 모든 사원의 요청을 가져옵니다.
+    all_requests = ServiceRequest.objects.all().order_by('-created_at')
+    
+    return render(request, 'base/admin_hr_request.html', {
+        'all_requests': all_requests,
+        'status_choices': ServiceRequest.STATUS_CHOICES
+    })
+
+
+# ==============================================================================
+# ✨ 근태 관리 - 출근/퇴근 처리 및 기록 보기 뷰
+# ==============================================================================
+@login_required(login_url='base:login')
+def check_in(request):
+    if request.method == 'POST':
+        now = timezone.localtime()
+        today = now.date()
+        attendance, created = Attendance.objects.get_or_create(user=request.user, date=today, defaults={'status': 'NORMAL'})
+        
+        if not attendance.check_in:
+            attendance.check_in = now
+            work_start_time = now.replace(hour=9, minute=0, second=0, microsecond=0)
+            if now > work_start_time:
+                attendance.status = 'LATE'
+            attendance.save()
+            messages.success(request, f"[{now.strftime('%H:%M:%S')}] 출근 완료! 오늘도 화이팅입니다.")
+        else:
+            messages.warning(request, "이미 출근 기록이 있습니다.")
+    return redirect('base:main')
+
+@login_required(login_url='base:login')
+def check_out(request):
+    if request.method == 'POST':
+        now = timezone.localtime()
+        today = now.date()
+        attendance = Attendance.objects.filter(user=request.user, date=today).first()
+        
+        if attendance and attendance.check_in:
+            if not attendance.check_out:
+                attendance.check_out = now
+                attendance.save()
+                messages.success(request, f"[{now.strftime('%H:%M:%S')}] 퇴근 완료! 수고하셨습니다.")
+            else:
+                messages.warning(request, "이미 퇴근 처리가 완료되었습니다.")
+        else:
+            messages.error(request, "출근 기록이 없어 퇴근 처리가 불가능합니다.")
+    return redirect('base:main')
+
+@login_required(login_url='base:login')
+def attendance_history(request):
+    today = timezone.localtime().date()
+    try:
+        year = int(request.GET.get('year'))
+    except (TypeError, ValueError):
+        year = today.year
+    try:
+        month = int(request.GET.get('month'))
+    except (TypeError, ValueError):
+        month = today.month
+        
+    if month == 1:
+        prev_month, prev_year = 12, year - 1
+    else:
+        prev_month, prev_year = month - 1, year
+        
+    if month == 12:
+        next_month, next_year = 1, year + 1
+    else:
+        next_month, next_year = month + 1, year
+
+    my_history = Attendance.objects.filter(user=request.user, date__year=year, date__month=month).order_by('-date')
+    
+    stats = {
+        'normal': my_history.filter(status='NORMAL').count(),
+        'late': my_history.filter(status='LATE').count(),
+        'early': my_history.filter(status='EARLY').count(),
+        'absent': my_history.filter(status='ABSENT').count(),
+        'sick': my_history.filter(status='SICK').count(),
+        'annual': my_history.filter(status='ANNUAL').count(),
+    }
+    
+    context = {
+        'my_history': my_history, 'current_year': year, 'current_month': month,
+        'prev_year': prev_year, 'prev_month': prev_month, 'next_year': next_year, 'next_month': next_month, 'stats': stats,
+    }
+    return render(request, 'base/attendance_history.html', context)
+
+
+@login_required(login_url='base:login')
+def admin_attendance_manage(request):
+    is_admin = request.user.is_superuser or getattr(request.user, 'role', '') in ['HR', 'SUPER']
+    if not is_admin:
+        messages.error(request, "인사팀 또는 최고 관리자만 접근할 수 있습니다.")
+        return redirect('base:main')
+
+    if request.method == 'POST':
+        target_user_id = request.POST.get('user_id')
+        target_date_str = request.POST.get('target_date')
+        new_status = request.POST.get('status')
+        new_note = request.POST.get('note')
+        
+        try:
+            target_user = User.objects.get(id=target_user_id)
+            target_date = datetime.datetime.strptime(target_date_str, '%Y-%m-%d').date()
+            attendance, created = Attendance.objects.get_or_create(user=target_user, date=target_date, defaults={'status': new_status, 'note': new_note})
+            if not created:
+                attendance.status = new_status
+                attendance.note = new_note
+                attendance.save()
+            messages.success(request, f"{target_user.username} 사원의 {target_date_str} 근태 상태가 [{attendance.get_status_display()}] (으)로 수정되었습니다.")
+        except Exception as e:
+            messages.error(request, f"수정 중 오류가 발생했습니다: {str(e)}")
+        return redirect(f"{request.path}?date={target_date_str}")
+
+    target_date_str = request.GET.get('date')
+    if target_date_str:
+        try:
+            target_date = datetime.datetime.strptime(target_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            target_date = timezone.localtime().date()
+    else:
+        target_date = timezone.localtime().date()
+
+    all_users = User.objects.filter(is_active=True).order_by('username')
+    attendance_list = [{'user': u, 'record': Attendance.objects.filter(user=u, date=target_date).first()} for u in all_users]
+        
+    context = {
+        'target_date': target_date.strftime('%Y-%m-%d'),
+        'attendance_list': attendance_list,
+        'status_choices': Attendance.STATUS_CHOICES,
+    }
+    return render(request, 'base/admin_attendance.html', context)
+
+
+@login_required(login_url='base:login')
+def export_attendance_excel(request):
+    is_admin = request.user.is_superuser or getattr(request.user, 'role', '') in ['HR', 'SUPER']
+    if not is_admin:
+        messages.error(request, "권한이 없습니다.")
+        return redirect('base:main')
+        
+    target_date_str = request.GET.get('date')
+    if target_date_str:
+        try:
+            target_date = datetime.datetime.strptime(target_date_str, '%Y-%m-%d').date()
+        except ValueError:
+            target_date = timezone.localtime().date()
+    else:
+        target_date = timezone.localtime().date()
+        
+    response = HttpResponse(content_type='text/csv; charset=utf-8-sig')
+    response['Content-Disposition'] = f'attachment; filename="attendance_report_{target_date}.csv"'
+    
+    writer = csv.writer(response)
+    writer.writerow(['사원명', '근무 일자', '출근 시간', '퇴근 시간', '상태', '비고'])
+    
+    all_users = User.objects.filter(is_active=True).order_by('username')
+    for u in all_users:
+        record = Attendance.objects.filter(user=u, date=target_date).first()
+        if record:
+            check_in_str = record.check_in.strftime("%H:%M:%S") if record.check_in else "-"
+            check_out_str = record.check_out.strftime("%H:%M:%S") if record.check_out else "-"
+            status_str = record.get_status_display()
+            note_str = record.note if record.note else "-"
+        else:
+            check_in_str = check_out_str = note_str = "-"
+            status_str = "결근(기록없음)"
+        writer.writerow([u.username, target_date.strftime("%Y-%m-%d"), check_in_str, check_out_str, status_str, note_str])
+    return response

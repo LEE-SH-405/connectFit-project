@@ -8,6 +8,7 @@
     
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     
     <style>
         /* --- 기본 레이아웃 스타일 --- */
@@ -25,6 +26,10 @@
         .btn-auth { display: block; width: 100%; padding: 8px; border-radius: 5px; font-size: 13px; font-weight: 500; transition: 0.2s; box-sizing: border-box; margin-top: 15px; border: 1px solid; }
         .btn-logout { border-color: #ff9800; color: #f57c00; }
         .btn-login { border-color: #0277bd; color: #0277bd; }
+
+        /* 버튼 호버 효과 추가 */
+        .btn-check-in:hover { background-color: #01579b !important; }
+        .btn-check-out:hover { background-color: #e65100 !important; }
 
         /* 메뉴 항목 */
         .nav-menu { padding: 10px 0; flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; }
@@ -51,10 +56,26 @@
         .top-header { background-color: white; height: 60px; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
         .header-logo { font-size: 18px; font-weight: 700; color: #333; }
 
+        /* 알림 메시지 팝업 스타일 */
+        .messages { position: fixed; top: 20px; right: 20px; z-index: 1000; list-style: none; padding: 0; margin: 0; }
+        .messages li { padding: 15px 20px; margin-bottom: 10px; border-radius: 5px; color: white; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); animation: slideIn 0.5s ease-out; }
+        .messages .success { background-color: #4caf50; }
+        .messages .warning { background-color: #ff9800; }
+        .messages .error { background-color: #f44336; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
         {% block extra_css %}{% endblock %}
     </style>
 </head>
 <body>
+
+    {% if messages %}
+    <ul class="messages">
+        {% for message in messages %}
+        <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
 
     <div class="sidebar">
         <div class="profile-section">
@@ -69,6 +90,37 @@
                     <span class="badge badge-offline">Offline</span>
                 {% endif %}
             </div>
+            
+            {# ========================================================== #}
+            {# ✨ 사이드바 전용 실시간 출퇴근 위젯 #}
+            {# ========================================================== #}
+            {% if user.is_authenticated %}
+            <div class="attendance-widget" style="margin-top: 15px; padding: 10px; background-color: #e1f5fe; border-radius: 8px; border: 1px solid #b3e5fc;">
+                <div id="sidebar-clock" style="font-size: 16px; font-weight: 700; color: #01579b; margin-bottom: 10px; letter-spacing: 1px;">
+                    00:00:00
+                </div>
+                <div style="display: flex; gap: 5px;">
+                    <form action="{% url 'base:check_in' %}" method="POST" style="flex: 1; margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-auth btn-check-in" style="margin-top: 0; background-color: #0288d1; color: white; border: none; padding: 8px 0; font-size: 12px; cursor: pointer;">
+                            <i class="fas fa-sign-in-alt"></i> 출근
+                        </button>
+                    </form>
+                    <form action="{% url 'base:check_out' %}" method="POST" style="flex: 1; margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-auth btn-check-out" style="margin-top: 0; background-color: #ff8f00; color: white; border: none; padding: 8px 0; font-size: 12px; cursor: pointer;">
+                            <i class="fas fa-sign-out-alt"></i> 퇴근
+                        </button>
+                    </form>
+                </div>
+                
+                <a href="{% url 'base:attendance_history' %}" style="display: block; margin-top: 10px; font-size: 11px; color: #0277bd; font-weight: bold; text-decoration: underline;">
+                    <i class="fas fa-list"></i> 내 근태 기록 보기
+                </a>
+            </div>
+            {% endif %}
+            {# ========================================================== #}
+
             {% if user.is_authenticated %}
                 <a href="{% url 'base:logout' %}" class="btn-auth btn-logout">로그아웃</a>
             {% else %}
@@ -97,52 +149,66 @@
                     <i class="fas fa-sitemap"></i> 조직도
                 </a>
                 
+                {# ========================================================== #}
+                {# ✨ 행정 요청 링크들을 진짜 base 앱 주소로 연결했습니다 #}
+                {# ========================================================== #}
                 <div class="nav-item" id="requestMenuParent">
-                    <i class="fas fa-exchange-alt"></i> 타부서 업무 요청/응답
+                    <i class="fas fa-exchange-alt"></i> 인사팀 행정 요청
                     <i class="fas fa-chevron-down" style="margin-left: auto; font-size: 12px; color: #90a4ae;"></i>
                 </div>
                 <div class="sub-menu" id="requestSubMenu">
-                    <a href="{% url 'management:request_create' %}" class="sub-nav-item {% block nav_request_create %}{% endblock %}">
-                        <i class="fas fa-pen-nib"></i> 업무요청 페이지
+                    <a href="{% url 'base:hr_request_list' %}" class="sub-nav-item {% block nav_request_create %}{% endblock %}">
+                        <i class="fas fa-pen-nib"></i> 내 행정 요청 작성
                     </a>
-                    <a href="{% url 'management:my_request_list' %}" class="sub-nav-item {% block nav_my_requests %}{% endblock %}">
-                        <i class="fas fa-clipboard-list"></i> 내 업무 요청 현황
+                    
+                    {% if user.is_superuser or user.role in 'HR,SUPER' %}
+                    <a href="{% url 'base:admin_request_manage' %}" class="sub-nav-item {% block nav_admin_request %}{% endblock %}">
+                        <i class="fas fa-clipboard-check"></i> [관리자] 전 직원 요청 관리
                     </a>
+                    {% endif %}
                 </div>
-                
+                {# ========================================================== #}
+
                 <div class="menu-divider"></div>
                 <div class="menu-title">게시판</div>
                 <a href="{% url 'community:community_main' %}" class="nav-item {% block nav_board %}{% endblock %}">
                     <i class="fas fa-list-ul"></i> 전체 글 보기
                 </a>
                 
-                {# 통합 관리자 전용 섹션 (충돌 해결: 해준 님의 'AUDIT' 포함 로직 + 팀원의 'is_superuser' 로직 통합) #}
-                {% if user.is_authenticated and (user.is_superuser or user.role in 'HR,AUDIT,SUPER') %}
-                    <div class="menu-divider"></div>
-                    <div class="menu-title">통합 관리자 전용</div>
-                    <a href="{% url 'management:hr_audit_dashboard' %}" class="nav-item {% block nav_hr_audit %}{% endblock %}">
-                        <i class="fas fa-chart-pie"></i> 통합 관리 대시보드
-                    </a>
-                    {% if user.role == 'HR' or user.role == 'SUPER' or user.is_superuser %}
-                        <a href="{% url 'users:employee_onboarding' %}" class="nav-item {% block nav_onboarding %}{% endblock %}">
-                            <i class="fas fa-user-plus"></i> 신규 사원 등록
+                {# 통합 관리자 전용 섹션 #}
+                {% if user.is_authenticated %}
+                    {% if user.is_superuser or user.role in 'HR,AUDIT,SUPER' %}
+                        <div class="menu-divider"></div>
+                        <div class="menu-title">통합 관리자 전용</div>
+                        <a href="{% url 'management:hr_audit_dashboard' %}" class="nav-item {% block nav_hr_audit %}{% endblock %}">
+                            <i class="fas fa-chart-pie"></i> 통합 관리 대시보드
                         </a>
+                        {% if user.role == 'HR' or user.role == 'SUPER' or user.is_superuser %}
+                            <a href="{% url 'users:employee_onboarding' %}" class="nav-item {% block nav_onboarding %}{% endblock %}">
+                                <i class="fas fa-user-plus"></i> 신규 사원 등록
+                            </a>
+                            <a href="{% url 'base:admin_attendance_manage' %}" class="nav-item {% block nav_admin_attendance %}{% endblock %}">
+                                <i class="fas fa-users-cog"></i> 전 직원 근태 관리
+                            </a>
+                        {% endif %}
                     {% endif %}
                 {% endif %}
 
-                {# 보안 관리 섹션 (충돌 해결: 팀원의 '계정 권한 설정' 메뉴 추가 반영) #}
-                {% if user.is_authenticated and (user.is_superuser or user.role == 'SECURITY' or user.role == 'SUPER') %}
-                    <div class="menu-divider"></div>
-                    <div class="menu-title">보안 관리</div>
-                    <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
-                        <i class="fas fa-shield-alt"></i> 보안 로그 확인
-                    </a>
-                    <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
-                        <i class="fas fa-shield-alt"></i> 보안 승인
-                    </a>
-                    <a href="{% url 'security:role_management' %}" class="nav-item {% block nav_security_roles %}{% endblock %}">
-                        <i class="fas fa-id-badge"></i> 계정 권한 설정
-                    </a>
+                {# 보안 관리 섹션 #}
+                {% if user.is_authenticated %}
+                    {% if user.is_superuser or user.role == 'SECURITY' or user.role == 'SUPER' %}
+                        <div class="menu-divider"></div>
+                        <div class="menu-title">보안 관리</div>
+                        <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
+                            <i class="fas fa-shield-alt"></i> 보안 로그 확인
+                        </a>
+                        <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
+                            <i class="fas fa-shield-alt"></i> 보안 승인
+                        </a>
+                        <a href="{% url 'security:role_management' %}" class="nav-item {% block nav_security_roles %}{% endblock %}">
+                            <i class="fas fa-id-badge"></i> 계정 권한 설정
+                        </a>
+                    {% endif %}
                 {% endif %}
             </div>
 
@@ -173,11 +239,26 @@
     <div class="main-content">
         <div class="top-header">
             <div class="header-logo">ConnectFit</div>
-            <div class="header-icons"><i class="fas fa-bell" style="font-size: 18px; color: #78909c; cursor: pointer;"></i></div>
+            
+            {# ========================================================== #}
+            {# ✨ (수정됨) 알림(Notification) 배지를 띄우는 종 모양 아이콘 #}
+            {# ========================================================== #}
+            <div class="header-icons" style="position: relative; display: inline-block;">
+                <i class="fas fa-bell" style="font-size: 20px; color: #78909c; cursor: pointer;"></i>
+                
+                {% if unread_notifications_count and unread_notifications_count > 0 %}
+                <span style="position: absolute; top: -5px; right: -8px; background-color: #f44336; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; font-weight: bold; line-height: 1;">
+                    {{ unread_notifications_count }}
+                </span>
+                {% endif %}
+            </div>
+            {# ========================================================== #}
+            
         </div>
         {% block content %}{% endblock %}
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
         document.addEventListener('DOMContentLoaded', function() {
             const parentMenu = document.getElementById('requestMenuParent');
@@ -196,14 +277,37 @@
                 chevron.style.transition = '0.3s';
             });
 
-            if (window.location.href.includes('management/')) {
+            // 주소에 hr-request나 admin-hr-request가 포함되어 있으면 메뉴 열어두기
+            if (window.location.href.includes('hr-request')) {
                 subMenu.classList.add('show');
                 chevron.style.transform = 'rotate(180deg)';
                 parentMenu.classList.add('active');
             }
+
+            // 사이드바 실시간 시계 스크립트
+            function updateSidebarClock() {
+                const clockElement = document.getElementById('sidebar-clock');
+                if (clockElement) {
+                    const now = new Date();
+                    const hours = String(now.getHours()).padStart(2, '0');
+                    const minutes = String(now.getMinutes()).padStart(2, '0');
+                    const seconds = String(now.getSeconds()).padStart(2, '0');
+                    clockElement.textContent = `${hours}:${minutes}:${seconds}`;
+                }
+            }
+            setInterval(updateSidebarClock, 1000);
+            updateSidebarClock();
+            
+            // 알림 메시지 팝업 자동 숨김 처리
+            setTimeout(function() {
+                const messages = document.querySelector('.messages');
+                if (messages) {
+                    messages.style.opacity = '0';
+                    setTimeout(() => messages.remove(), 500);
+                }
+            }, 3000);
         });
     </script>
-
     {% block extra_js %}{% endblock %}
 </body>
 </html>

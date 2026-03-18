@@ -94,6 +94,8 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 # ✨ (여기에 추가!) 사이드바용 실시간 접속자 데이터를 모든 화면에 뿌려줍니다.
                 'base.context_processors.online_users_processor',
+                # ✨ (새로 추가됨!) 상단 종 모양 아이콘용 알림 데이터를 뿌려줍니다.
+                'base.context_processors.notification_count_processor',
             ],
         },
     },

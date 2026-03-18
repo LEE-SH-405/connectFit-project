@@ -10,6 +10,21 @@ class Attendance(models.Model):
     date = models.DateField(default=timezone.now, verbose_name="근무 일자")
     check_in = models.DateTimeField(null=True, blank=True, verbose_name="출근 시간")
     check_out = models.DateTimeField(null=True, blank=True, verbose_name="퇴근 시간")
+    
+    # ✨ 지각, 조퇴, 병가, 그리고 '연차'를 기록하기 위해 상태 필드 업그레이드
+    STATUS_CHOICES = [
+        ('NORMAL', '정상'),
+        ('LATE', '지각'),
+        ('EARLY', '조퇴'),
+        ('ABSENT', '결근'),
+        ('SICK', '병가'),
+        ('ANNUAL', '연차'),  
+    ]
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='NORMAL', verbose_name="상태")
+    
+    # ✨ 특이사항을 기록하기 위한 비고 필드
+    note = models.TextField(null=True, blank=True, verbose_name="비고")
+    
     is_active = models.BooleanField(default=True)
 
     class Meta:
@@ -17,6 +32,9 @@ class Attendance(models.Model):
         ordering = ['-date']
         verbose_name = "근태 기록"
         verbose_name_plural = "근태 관리"
+
+    def __str__(self):
+        return f"{self.user.username} - {self.date} ({self.get_status_display()})"
 
 # 2. 인사팀 행정 요청 모델
 class ServiceRequest(models.Model):
@@ -47,3 +65,23 @@ class ServiceRequest(models.Model):
         ordering = ['-created_at']
         verbose_name = "행정 요청"
         verbose_name_plural = "행정 요청 관리"
+        
+    def __str__(self):
+        return f"[{self.get_category_display()}] {self.title} - {self.requester.username}"
+
+# ==============================================================================
+# ✨ 3. (새로 추가됨) 시스템 알림 모델
+# ==============================================================================
+class Notification(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='notifications', verbose_name="수신자")
+    message = models.CharField(max_length=255, verbose_name="알림 내용")
+    is_read = models.BooleanField(default=False, verbose_name="읽음 여부")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="생성일")
+
+    class Meta:
+        ordering = ['-created_at']
+        verbose_name = "알림"
+        verbose_name_plural = "알림 관리"
+
+    def __str__(self):
+        return f"[{self.user.username}] {self.message}"

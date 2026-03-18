@@ -12,7 +12,8 @@ class ZeroTrustMiddleware:
     def __init__(self, get_response):
         self.get_response = get_response
         self.exempt_paths = [
-            reverse('login'), 
+            # ✨ [수정] 네임스페이스를 포함한 'base:login'으로 변경했습니다.
+            reverse('base:login'), 
             '/admin/', 
             '/static/', 
             '/', 
@@ -47,7 +48,7 @@ class ZeroTrustMiddleware:
                 cache.set(cache_key_trusted, False, 3)
 
         # ✨ [Step 2] '미등록 IP'에만 가혹한 DDoS 방어막 가동
-        if not is_ip_trusted:
+        if not is_ip_trusted and not request.user.is_authenticated:
             cache_key_limit = f"ddos_block_{client_ip}"
             req_count = cache.get(cache_key_limit, 0)
 
@@ -82,7 +83,8 @@ class ZeroTrustMiddleware:
                     return JsonResponse({"error": "Session anomaly."}, status=401)
                 return self.get_response(request)
             else:
-                return redirect(f"{reverse('login')}?next={request.path}")
+                # ✨ [수정] 여기도 네임스페이스 'base:login'으로 변경했습니다.
+                return redirect(f"{reverse('base:login')}?next={request.path}")
         else:
             # 미등록 IP가 메인/로그인 화면 외의 곳을 찌르면 승인 요청 자동 생성 후 튕겨냄
             payload = {
@@ -98,15 +100,11 @@ class ZeroTrustMiddleware:
                 "message": f"등록되지 않은 IP({client_ip})입니다. 보안팀의 승인을 기다려주세요."
             }, status=403)
 
-    # (이하 _trigger_auto_request, get_client_ip, verify_session_integrity 메서드는 기존과 완전히 동일하게 유지합니다.)
-
     # --- 클래스 내부 종속 메서드 ---
     def _trigger_auto_request(self, user, action_type, payload):
         maker = user if (user and user.is_authenticated) else None
         
         # [핵심 수정] 중복 요청 완벽 차단 로직
-        # 이전에는 payload 전체(경로 포함)를 비교해서 경로가 다르면 중복 생성되었습니다.
-        # 이제는 '해당 IP'로 대기 중인 요청이 있는지만 검사합니다.
         exists = ApprovalRequest.objects.filter(
             action_type=action_type,
             status='PENDING',
@@ -123,16 +121,10 @@ class ZeroTrustMiddleware:
 
     # --- 유틸리티 메서드들 ---
     def get_client_ip(self, request):
-            """
-            ✨ [핵심 튜닝] AWS ALB 및 Proxy 체인 환경에서의 IP 위조 방어
-            클라이언트가 위조한 가짜 IP가 맨 앞에 오더라도, 
-            ALB가 보증하는 '진짜 공인 IP'를 뒤에서부터 역추적하여 찾아냅니다.
-            """
             x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
             if x_forwarded_for:
                 ips = [ip.strip() for ip in x_forwarded_for.split(',')]
                 
-                # 리스트를 뒤에서부터 순회하며 내부망(Private) 대역이 아닌 첫 번째 공인 IP를 찾습니다.
                 for ip in reversed(ips):
                     if not (ip.startswith('10.') or 
                             ip.startswith('192.168.') or 
@@ -140,7 +132,6 @@ class ZeroTrustMiddleware:
                             ip == '127.0.0.1'):
                         return ip
                         
-                # 만약 전부 내부망 IP라면(사내망 테스트 등) 가장 마지막에 붙은 프록시 IP를 반환합니다.
                 return ips[-1]
             return request.META.get('REMOTE_ADDR')
 
