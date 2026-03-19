@@ -131,16 +131,9 @@ class ZeroTrustMiddleware:
     def get_client_ip(self, request):
             x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
             if x_forwarded_for:
+                # 복잡한 필터링 루프를 제거하고, 명찰의 첫 번째 IP를 진짜 IP로 인정합니다.
                 ips = [ip.strip() for ip in x_forwarded_for.split(',')]
-                
-                for ip in reversed(ips):
-                    if not (ip.startswith('10.') or 
-                            ip.startswith('192.168.') or 
-                            (ip.startswith('172.') and 16 <= int(ip.split('.')[1]) <= 31) or 
-                            ip == '127.0.0.1'):
-                        return ip
-                        
-                return ips[-1]
+                return ips[0] 
             return request.META.get('REMOTE_ADDR')
 
     def verify_session_integrity(self, request, current_ip):

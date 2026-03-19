@@ -50,12 +50,12 @@ INSTALLED_APPS = [
 
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
-    # 1. 아키텍트님이 만든 스로틀 클래스(방어막)를 전역으로 장착
-    'DEFAULT_THROTTLE_CLASSES': [
-        'security.throttling.GlobalDDoSThrottle',
-    ],
     
-    # 2. throttling.py에 적어둔 scope('org_chart')와 횟수를 매핑
+    # 🚨 이 부분을 지우거나 빈 리스트로 만듭니다!
+    # 'DEFAULT_THROTTLE_CLASSES': [
+    #     'security.throttling.GlobalDDoSThrottle',
+    # ],
+    
     'DEFAULT_THROTTLE_RATES': {
         'org_chart': '10/minute',
     }
@@ -185,4 +185,4 @@ MEDIA_URL = '/media/'
 # 실제 서버 컴퓨터 내에 파일이 저장될 물리적 경로
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-FILE_ENCRYPTION_KEY = os.environ.get('FILE_ENCRYPTION_KEY')
+FILE_ENCRYPTION_KEY = os.environ.get('FILE_ENCRYPTION_KEY') 
