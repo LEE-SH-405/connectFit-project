@@ -1,13 +1,17 @@
+# management/views.py
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.decorators import login_required
 from .models import DepartmentRequest, EmployeeHistoryLog
 
-# 권한 체크 함수
-def is_hr_or_audit(user):
-    return user.is_authenticated and (user.is_superuser or user.role in ['인사팀', '감사팀', 'HR', 'AUDIT'])
+# ✨ 커스텀 권한 데코레이터 불러오기
+from users.decorators import role_required
 
-# 1. 요청 작성 뷰
+# 기존에 있던 is_hr_or_audit 커스텀 체크 함수는 
+# 우리가 만든 role_required 데코레이터로 완벽히 대체 가능하므로 삭제했습니다.
+
+# 1. 요청 작성 뷰 (누구나 가능)
 @login_required(login_url='base:login')
 def request_create(request):
     if request.method == 'POST':
@@ -39,14 +43,18 @@ def my_request_list(request):
 def request_detail(request, pk):
     req = get_object_or_404(DepartmentRequest, pk=pk)
     
-    # 보안: 작성자 본인이거나, 해당 부서 관리자(HR/AUDIT/SUPER)만 볼 수 있게 제한
-    can_view = (req.requester == request.user) or is_hr_or_audit(request.user)
+    # ✨ 보안: 작성자 본인이거나, 해당 부서 관리자(HR/AUDIT/SUPER)만 볼 수 있게 제한
+    # (본인 검증이 들어가야 하므로 이 부분은 뷰 내부에 if문으로 남겨둡니다.)
+    user_role = getattr(request.user, 'role', '')
+    is_manager = request.user.is_superuser or user_role in ['HR', 'AUDIT', 'SUPER']
+    
+    can_view = (req.requester == request.user) or is_manager
     if not can_view:
         messages.error(request, "해당 문서를 볼 권한이 없습니다.")
         return redirect('base:main')
 
     # 관리자가 상태를 변경(POST)했을 때 처리
-    if request.method == 'POST' and is_hr_or_audit(request.user):
+    if request.method == 'POST' and is_manager:
         new_status = request.POST.get('status')
         if new_status:
             req.status = new_status
@@ -57,12 +65,14 @@ def request_detail(request, pk):
     return render(request, 'management/request_detail.html', {'req': req})
 
 # 4. 통합 관리자 대시보드
-@user_passes_test(is_hr_or_audit, login_url='/') 
+# ✨ 기존 @user_passes_test를 지우고 직관적인 데코레이터로 변경!
+@login_required(login_url='/')
+@role_required('HR', 'AUDIT')
 def hr_audit_dashboard(request):
     history_logs = EmployeeHistoryLog.objects.select_related('target_user', 'changed_by').all()[:50] 
-    user_role = request.user.role
+    user_role = getattr(request.user, 'role', '')
     
-    if request.user.is_superuser or user_role in ['감사팀', 'AUDIT']:
+    if request.user.is_superuser or user_role in ['AUDIT', 'SUPER']:
         incoming_requests = DepartmentRequest.objects.all().order_by('-created_at')
     else:
         incoming_requests = DepartmentRequest.objects.filter(target_department=user_role).order_by('-created_at')
