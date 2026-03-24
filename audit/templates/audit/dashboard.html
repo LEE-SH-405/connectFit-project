@@ -20,7 +20,9 @@
     .data-table tr:hover { background-color: #f8f9fa; }
     
     .badge { padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; }
-    .badge-file { background-color: #e6f4ea; color: #137333; }
+    /* ✨ 첨부파일 뱃지가 링크처럼 보이도록 호버 효과 추가 */
+    .badge-file { background-color: #e6f4ea; color: #137333; text-decoration: none; display: inline-block; margin-bottom: 4px; transition: 0.2s; }
+    .badge-file:hover { background-color: #ceead6; color: #0d5323; }
 </style>
 {% endblock %}
 
@@ -57,7 +59,6 @@
 </div>
 
 <script>
-    // 1. 페이지 로딩 완료 시 자동으로 첫 번째 탭(게시판) 실행
     document.addEventListener("DOMContentLoaded", function() {
         const firstTab = document.querySelector('.tab-btn.active');
         if(firstTab) {
@@ -65,9 +66,14 @@
         }
     });
 
-    // 2. 메인 데이터 로딩 엔진
+    // ✨ 프론트엔드에서 HTML 태그를 걷어내는 함수 (미리보기 용도)
+    function stripHtml(html) {
+        let tmp = document.createElement("DIV");
+        tmp.innerHTML = html;
+        return tmp.textContent || tmp.innerText || "";
+    }
+
     function loadData(type, buttonElement) {
-        // 버튼 활성화 UI 처리
         document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
         if(buttonElement) buttonElement.classList.add('active');
 
@@ -75,7 +81,6 @@
         const tableBody = document.getElementById('tableBody');
         tableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 40px;">데이터를 불러오는 중입니다...</td></tr>';
 
-        // ✨ [핵심 수정] 하드코딩된 주소 버리고, 장고 템플릿 태그로 정확한 URL을 꽂아줍니다.
         let apiUrl = "";
         if (type === 'posts') {
             apiUrl = "{% url 'audit:api_posts' %}";
@@ -83,19 +88,13 @@
             apiUrl = "{% url 'audit:api_messages' %}";
         }
 
-        // API 호출 (로그인 쿠키 필수 지참!)
         fetch(apiUrl, {
             method: 'GET',
             credentials: 'same-origin', 
-            headers: {
-                'Content-Type': 'application/json'
-            }
+            headers: { 'Content-Type': 'application/json' }
         })
         .then(response => {
-            if (!response.ok) {
-                console.error("API 호출 에러:", response.status);
-                throw new Error(`데이터를 불러올 수 없습니다. (상태 코드: ${response.status})`);
-            }
+            if (!response.ok) throw new Error(`데이터를 불러올 수 없습니다. (상태 코드: ${response.status})`);
             return response.json();
         })
         .then(json => {
@@ -109,16 +108,24 @@
             }
 
             if (type === 'posts') {
-                tableHead.innerHTML = `<tr><th>분류</th><th>제목</th><th>작성자</th><th>댓글수</th><th>조회수</th><th>작성일</th></tr>`;
+                tableHead.innerHTML = `<tr><th>분류</th><th>제목</th><th>작성자</th><th>첨부파일</th><th>댓글/조회</th><th>작성일</th></tr>`;
                 data.forEach(item => {
                     let category = item.category_name ? item.category_name : '일반';
+                    
+                    // ✨ [핵심 수정] 장고가 만들어준 완벽한 주소에서 '0'을 실제 item.id로 교체합니다!
+                    let downloadUrl = "{% url 'audit:api_download_file' 'post' 0 %}".replace('0', item.id);
+                    
+                    let fileBadge = item.file_name ? 
+                        `<a href="${downloadUrl}" class="badge badge-file" title="파일 다운로드"><i class="fas fa-download"></i> ${item.file_name}</a>` : '-';
+                    
                     let commentCount = item.comments ? item.comments.length : 0;
+                    
                     let row = `<tr>
                         <td>${category}</td>
                         <td style="font-weight:bold;">${item.title}</td>
                         <td>${item.author_name}</td>
-                        <td>${commentCount}개</td>
-                        <td>${item.views}</td>
+                        <td>${fileBadge}</td>
+                        <td>${commentCount} / ${item.views}</td>
                         <td>${new Date(item.created_at).toLocaleString('ko-KR')}</td>
                     </tr>`;
                     tableBody.innerHTML += row;
@@ -126,10 +133,20 @@
             } else if (type === 'messages') {
                 tableHead.innerHTML = `<tr><th>보낸 사람</th><th>받는 사람</th><th>내용 (미리보기)</th><th>첨부파일</th><th>열람 상태</th><th>보낸 시간</th></tr>`;
                 data.forEach(item => {
-                    let shortContent = item.content.length > 20 ? item.content.substring(0, 20) + '...' : item.content;
-                    let fileCount = item.files ? item.files.length : 0;
-                    let fileBadge = fileCount > 0 ? `<span class="badge badge-file"><i class="fas fa-paperclip"></i> ${fileCount}개</span>` : '-';
+                    let plainContent = stripHtml(item.content);
+                    let shortContent = plainContent.length > 25 ? plainContent.substring(0, 25) + '...' : plainContent;
+                    
+                    let fileBadge = '-';
+                    if (item.files && item.files.length > 0) {
+                        // ✨ [핵심 수정] 쪽지 첨부파일도 마찬가지로 완벽한 장고 주소로 매핑합니다.
+                        fileBadge = item.files.map(f => {
+                            let downloadUrl = "{% url 'audit:api_download_file' 'message' 0 %}".replace('0', f.id);
+                            return `<a href="${downloadUrl}" class="badge badge-file" title="파일 다운로드"><i class="fas fa-download"></i> ${f.file_name}</a>`;
+                        }).join('<br>');
+                    }
+
                     let readStatus = item.is_read ? '<span style="color:#1a73e8; font-weight:bold;">읽음</span>' : '<span style="color:#d93025;">안 읽음</span>';
+                    
                     let row = `<tr>
                         <td>${item.sender_name}</td>
                         <td>${item.receiver_name}</td>
@@ -147,16 +164,30 @@
         });
     }
 
-    // 3. ✨ 엑셀(CSV) 다운로드 기능도 정확한 URL로 수정!
     function downloadCSV() {
         const activeTabBtn = document.querySelector('.tab-btn.active');
         const onclickText = activeTabBtn.getAttribute('onclick');
+        const type = onclickText.includes('posts') ? 'posts' : 'messages';
         
-        if (onclickText.includes('posts')) {
-            window.location.href = "{% url 'audit:api_export' 'posts' %}";
+        const startDate = document.getElementById('startDate').value;
+        const endDate = document.getElementById('endDate').value;
+        
+        let url = "";
+        if (type === 'posts') {
+            url = "{% url 'audit:api_export' 'posts' %}";
         } else {
-            window.location.href = "{% url 'audit:api_export' 'messages' %}";
+            url = "{% url 'audit:api_export' 'messages' %}";
         }
+        
+        const params = new URLSearchParams();
+        if (startDate) params.append('start_date', startDate);
+        if (endDate) params.append('end_date', endDate);
+        
+        if (params.toString()) {
+            url += "?" + params.toString();
+        }
+        
+        window.location.href = url;
     }
 </script>
 {% endblock %}
