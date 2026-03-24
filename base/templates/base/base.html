@@ -189,7 +189,7 @@
                             <i class="fas fa-chart-pie"></i> 통합 관리 대시보드
                         </a>
                         {# ✨ (새로 추가됨) 감사팀 관제탑 메뉴: 감사팀과 총괄 관리자만 보임 #}
-                        {% if user.role == 'AUDIT' or user.role == 'SUPER' or user.is_superuser %}
+                        {% if user.role == 'SECURITY' or user.role == 'AUDIT' or user.role == 'SUPER' or user.is_superuser %}
                             <a href="{% url 'audit:dashboard' %}" class="nav-item {% block nav_audit_dashboard %}{% endblock %}">
                                 <i class="fas fa-eye"></i>  글 데이터베이스 조회
                             </a>
