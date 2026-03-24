@@ -38,6 +38,7 @@ urlpatterns = [
 
     # ✨ 방금 만든 management 앱의 주소록을 연결해 줍니다!
     path('management/', include('management.urls')),
+    path('api/audit/', include('audit.urls')),
 ]
 
 # 5. 미디어 파일 설정 (해준 님 작업)

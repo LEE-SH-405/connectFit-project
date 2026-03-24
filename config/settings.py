@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'messenger',
     'drf_spectacular',
     'rest_framework',
+    'audit',
 
     # ✨ 여기에 우리가 방금 만든 관리팀 전용 앱을 추가합니다!
     'management',
