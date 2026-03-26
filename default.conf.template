@@ -2,6 +2,13 @@ server {
     listen 80;
     server_name _; # 도메인이 확정되었다면 유지, 아니면 _ 로 설정 가능
 
+    # [추가] 로드밸런서 헬스체크 전용 경로 (장고로 전달하지 않음)
+    location /health/ {
+        access_log off;
+        return 200 'OK';
+        add_header Content-Type text/plain;
+    }
+
     # [핵심] 클라이언트의 진짜 정보를 장고(Django)에게 전달하는 헤더 설정
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
