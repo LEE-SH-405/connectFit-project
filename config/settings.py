@@ -158,9 +158,26 @@ USE_I18N = True
 # TIME_ZONE에 설정된 한국 시간으로 똑똑하게 자동 변환되어 보여집니다.
 USE_TZ = True
 
+# --- AWS S3 설정 (정적 파일용) ---
+AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
+AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
+AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME')
+AWS_S3_REGION_NAME = os.getenv('AWS_S3_REGION_NAME', 'ap-northeast-2')
+AWS_S3_CUSTOM_DOMAIN = f'{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com'
+
+# S3 쿼리 파라미터(인증 정보) 제거 (정적 파일은 퍼블릭 읽기가 가능해야 하므로)
+AWS_S3_QUERYSTRING_AUTH = False
+
+# 정적 파일 저장소 설정 (S3 사용)
+STATICFILES_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
+STATIC_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/static/'
+
+# 기본 파일 저장소는 로컬(EFS)로 유지 (S3로 덮어쓰지 않음)
+DEFAULT_FILE_STORAGE = 'django.core.files.storage.FileSystemStorage'
+
 # Static files (CSS, JavaScript, Images)
-STATIC_URL = 'static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
+#STATIC_URL = 'static/'
+#STATIC_ROOT = os.path.join(BASE_DIR, 'static') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
 
 # --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
 MEDIA_URL = '/media/'
