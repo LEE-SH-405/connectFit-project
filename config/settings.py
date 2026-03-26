@@ -177,7 +177,7 @@ DEFAULT_FILE_STORAGE = 'django.core.files.storage.FileSystemStorage'
 
 # Static files (CSS, JavaScript, Images)
 #STATIC_URL = 'static/'
-#STATIC_ROOT = os.path.join(BASE_DIR, 'static') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
+STATIC_ROOT = os.path.join(BASE_DIR, 'static') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
 
 # --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
 MEDIA_URL = '/media/'
