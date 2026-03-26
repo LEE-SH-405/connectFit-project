@@ -175,8 +175,8 @@ MEDIA_ROOT = BASE_DIR / 'media'
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.redis.RedisCache',
-        # 도커 컴포즈 내부 네트워크에서는 보통 서비스 이름(redis)으로 바로 접근 가능합니다.
-        'LOCATION': 'redis://redis:6379', 
+        # env 패키지를 사용해 REDIS_URL을 가져오고, 없으면 로컬용 기본값 사용
+        'LOCATION': env('REDIS_URL', default='redis://redis:6379'),
     }
 }
 
