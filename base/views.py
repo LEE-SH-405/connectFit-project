@@ -15,6 +15,12 @@ import datetime
 from .models import ServiceRequest, Attendance, Notification
 from .forms import ServiceRequestForm
 
+# ==============================================================================
+# ✨ 우리가 만든 권한 검증 '문지기(데코레이터)'를 불러옵니다!
+# (users 앱의 decorators.py에 저장해 두었다고 가정합니다)
+# ==============================================================================
+from users.decorators import role_required 
+
 User = get_user_model()
 
 
@@ -100,13 +106,11 @@ def hr_request_list(request):
 # ==============================================================================
 # ✨ (관리자용) 전 직원 업무 요청 관리 뷰 (승인/반려 처리 및 알림 발송)
 # ==============================================================================
+# 기존의 지저분한 if not is_admin: 코드를 지우고, 데코레이터 한 줄로 끝냅니다!
 @login_required(login_url='base:login')
+@role_required('HR', 'SUPER')
 def admin_request_manage(request):
     """ 관리자(HR, SUPER)가 사원들의 요청을 보고 처리하는 페이지입니다. """
-    is_admin = request.user.is_superuser or getattr(request.user, 'role', '') in ['HR', 'SUPER']
-    if not is_admin:
-        messages.error(request, "인사팀 또는 최고 관리자만 접근할 수 있습니다.")
-        return redirect('base:main')
 
     if request.method == 'POST':
         req_id = request.POST.get('request_id')
@@ -220,13 +224,13 @@ def attendance_history(request):
     return render(request, 'base/attendance_history.html', context)
 
 
+# ==============================================================================
+# ✨ (관리자용) 전 직원 근태 관리
+# ==============================================================================
+# 여기도 데코레이터를 달고 중복되던 권한 검사 코드를 싹 지웠습니다!
 @login_required(login_url='base:login')
+@role_required('HR', 'SUPER')
 def admin_attendance_manage(request):
-    is_admin = request.user.is_superuser or getattr(request.user, 'role', '') in ['HR', 'SUPER']
-    if not is_admin:
-        messages.error(request, "인사팀 또는 최고 관리자만 접근할 수 있습니다.")
-        return redirect('base:main')
-
     if request.method == 'POST':
         target_user_id = request.POST.get('user_id')
         target_date_str = request.POST.get('target_date')
@@ -266,12 +270,13 @@ def admin_attendance_manage(request):
     return render(request, 'base/admin_attendance.html', context)
 
 
+# ==============================================================================
+# ✨ (관리자용) 전 직원 근태 엑셀 다운로드
+# ==============================================================================
+# 마찬가지로 데코레이터를 달아 파일 유출을 방지합니다.
 @login_required(login_url='base:login')
+@role_required('HR', 'SUPER')
 def export_attendance_excel(request):
-    is_admin = request.user.is_superuser or getattr(request.user, 'role', '') in ['HR', 'SUPER']
-    if not is_admin:
-        messages.error(request, "권한이 없습니다.")
-        return redirect('base:main')
         
     target_date_str = request.GET.get('date')
     if target_date_str:

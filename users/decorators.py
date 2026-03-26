@@ -1,4 +1,4 @@
-# users/decorators.py (새로 생성하는 파일)
+# users/decorators.py
 
 from django.core.exceptions import PermissionDenied
 from functools import wraps
@@ -21,12 +21,13 @@ def role_required(*allowed_roles):
             if not request.user.is_authenticated:
                 raise PermissionDenied("로그인이 필요한 서비스입니다.")
                 
-            # 2. 총괄 관리자(SUPER)는 프리패스 통과!
-            if request.user.role == 'SUPER' or request.user.is_superuser:
+            # 2. 총괄 관리자(SUPER) 또는 장고 최고 관리자(is_superuser)는 무조건 프리패스 통과!
+            # getattr을 사용하여 user 객체에 role 속성이 없는 경우의 에러를 방지합니다.
+            if getattr(request.user, 'role', '') == 'SUPER' or request.user.is_superuser:
                 return view_func(request, *args, **kwargs)
                 
             # 3. 현재 사용자의 권한이 '허락된 명단(allowed_roles)'에 없다면 접근 거부
-            if request.user.role not in allowed_roles:
+            if getattr(request.user, 'role', '') not in allowed_roles:
                 raise PermissionDenied("이 페이지에 접근할 권한이 없습니다.")
                 
             # 4. 모든 검사를 무사히 통과했다면, 원래 보여주려던 화면(view_func)을 보여줌
