@@ -158,9 +158,36 @@ USE_I18N = True
 # TIME_ZONE에 설정된 한국 시간으로 똑똑하게 자동 변환되어 보여집니다.
 USE_TZ = True
 
+# --- AWS S3 설정 (정적 파일용) ---
+#AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
+#AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
+AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME')
+AWS_S3_REGION_NAME = os.getenv('AWS_S3_REGION_NAME', 'ap-northeast-2')
+AWS_S3_CUSTOM_DOMAIN = f'{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com'
+
+# ✨ [추가] S3 버킷 내의 'static' 폴더에 모으도록 지정
+AWS_LOCATION = 'static'
+
+# S3 쿼리 파라미터(인증 정보) 제거 (정적 파일은 퍼블릭 읽기가 가능해야 하므로)
+AWS_S3_QUERYSTRING_AUTH = False
+
+STATIC_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/{AWS_LOCATION}/'
+
+# ✨ [핵심 변경] Django 4.2+ 및 6.0 이상에서 사용하는 통합 스토리지 설정
+STORAGES = {
+    "default": {
+        # 미디어 파일(유저 업로드)은 로컬(EFS)에 저장
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        # 정적 파일(CSS, JS 등)은 S3에 저장
+        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+    },
+}
+
 # Static files (CSS, JavaScript, Images)
-STATIC_URL = 'static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
+#STATIC_URL = 'static/'
+#STATIC_ROOT = os.path.join(BASE_DIR, 'static') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
 
 # --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
 MEDIA_URL = '/media/'
@@ -186,4 +213,21 @@ MEDIA_URL = '/media/'
 # 실제 서버 컴퓨터 내에 파일이 저장될 물리적 경로
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-FILE_ENCRYPTION_KEY = os.environ.get('FILE_ENCRYPTION_KEY') 
+FILE_ENCRYPTION_KEY = os.environ.get('FILE_ENCRYPTION_KEY')
+
+# 1. 테라폼(ECS 환경변수)에서 주입해 준 ALB(또는 실제 도메인) 주소를 가져옵니다.
+CSRF_DOMAIN = os.getenv('CSRF_DOMAIN')
+
+CSRF_TRUSTED_ORIGINS = []
+
+if CSRF_DOMAIN:
+    # ✨ 브라우저 출처와 일치하도록 http:// 를 붙여서 신뢰 리스트에 추가
+    # (추후 HTTPS 적용 시 'https://' 로 변경 필요)
+    CSRF_TRUSTED_ORIGINS.append(f'http://{CSRF_DOMAIN}')
+
+    # ✨ 장고가 접속을 허용하는 호스트 목록에도 자동으로 추가 (보안 권장)
+    if CSRF_DOMAIN not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(CSRF_DOMAIN)
+
+# (나중에 실제 도메인을 구입하시면 이 리스트에 추가하시면 됩니다)
+# CSRF_TRUSTED_ORIGINS.append('https://www.connectfit.com')
