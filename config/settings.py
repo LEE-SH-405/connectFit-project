@@ -213,4 +213,21 @@ MEDIA_URL = '/media/'
 # 실제 서버 컴퓨터 내에 파일이 저장될 물리적 경로
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 
-FILE_ENCRYPTION_KEY = os.environ.get('FILE_ENCRYPTION_KEY') 
+FILE_ENCRYPTION_KEY = os.environ.get('FILE_ENCRYPTION_KEY')
+
+# 1. 테라폼(ECS 환경변수)에서 주입해 준 ALB(또는 실제 도메인) 주소를 가져옵니다.
+CSRF_DOMAIN = os.getenv('CSRF_DOMAIN')
+
+CSRF_TRUSTED_ORIGINS = []
+
+if CSRF_DOMAIN:
+    # ✨ 브라우저 출처와 일치하도록 http:// 를 붙여서 신뢰 리스트에 추가
+    # (추후 HTTPS 적용 시 'https://' 로 변경 필요)
+    CSRF_TRUSTED_ORIGINS.append(f'http://{CSRF_DOMAIN}')
+
+    # ✨ 장고가 접속을 허용하는 호스트 목록에도 자동으로 추가 (보안 권장)
+    if CSRF_DOMAIN not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(CSRF_DOMAIN)
+
+# (나중에 실제 도메인을 구입하시면 이 리스트에 추가하시면 됩니다)
+# CSRF_TRUSTED_ORIGINS.append('https://www.connectfit.com')

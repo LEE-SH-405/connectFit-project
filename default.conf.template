@@ -7,6 +7,10 @@ server {
         access_log off;
         return 200 'OK';
         add_header Content-Type text/plain;
+
+    # ✨ 클라이언트 업로드 제한 용량 해제 (예: 50MB까지 허용)
+    client_max_body_size 50M;
+
     }
 
     # [핵심] 클라이언트의 진짜 정보를 장고(Django)에게 전달하는 헤더 설정
