@@ -33,6 +33,7 @@ urlpatterns = [
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'), # 스키마 다운로드
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'), # Swagger UI
     path('api/redoc/', SpectacularRedocView.as_view(url_name='schema'), name='redoc'),       # Redoc
+    
     # ✨ message/ 로 시작하는 주소는 messenger 앱에서 처리하도록 넘깁니다!
     path('message/', include('messenger.urls')),
 
@@ -45,3 +46,13 @@ urlpatterns = [
 # 개발 모드(DEBUG = True)일 때, 사용자가 업로드한 미디어 파일을 서빙하기 위한 설정입니다.
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+# ==============================================================================
+# ✨ [보안 피드백 반영] 커스텀 에러 핸들러 지정
+# 에러 번호(403, 404 등)에 상관없이 모두 우리가 만든 통합 에러 뷰로 보냅니다.
+# ==============================================================================
+handler400 = 'base.views.generic_error_page'  # 잘못된 요청
+handler403 = 'base.views.generic_error_page'  # 권한 없음
+handler404 = 'base.views.generic_error_page'  # 페이지 찾을 수 없음
+handler500 = 'base.views.server_error_page'   # 서버 내부 오류

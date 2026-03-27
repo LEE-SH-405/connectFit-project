@@ -1,3 +1,5 @@
+# base/views.py 
+
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth import authenticate, login, logout
 from django.contrib import messages 
@@ -108,7 +110,7 @@ def hr_request_list(request):
 # ==============================================================================
 # 기존의 지저분한 if not is_admin: 코드를 지우고, 데코레이터 한 줄로 끝냅니다!
 @login_required(login_url='base:login')
-@role_required('HR', 'SUPER')
+@role_required(['HR', 'SUPER']) # [수정] decorators.py 구현 방식에 맞게 리스트 형태로 전달
 def admin_request_manage(request):
     """ 관리자(HR, SUPER)가 사원들의 요청을 보고 처리하는 페이지입니다. """
 
@@ -229,7 +231,7 @@ def attendance_history(request):
 # ==============================================================================
 # 여기도 데코레이터를 달고 중복되던 권한 검사 코드를 싹 지웠습니다!
 @login_required(login_url='base:login')
-@role_required('HR', 'SUPER')
+@role_required(['HR', 'SUPER']) # [수정] decorators.py 구현 방식에 맞게 리스트 형태로 전달
 def admin_attendance_manage(request):
     if request.method == 'POST':
         target_user_id = request.POST.get('user_id')
@@ -275,7 +277,7 @@ def admin_attendance_manage(request):
 # ==============================================================================
 # 마찬가지로 데코레이터를 달아 파일 유출을 방지합니다.
 @login_required(login_url='base:login')
-@role_required('HR', 'SUPER')
+@role_required(['HR', 'SUPER']) # [수정] decorators.py 구현 방식에 맞게 리스트 형태로 전달
 def export_attendance_excel(request):
         
     target_date_str = request.GET.get('date')
@@ -306,3 +308,21 @@ def export_attendance_excel(request):
             status_str = "결근(기록없음)"
         writer.writerow([u.username, target_date.strftime("%Y-%m-%d"), check_in_str, check_out_str, status_str, note_str])
     return response
+
+
+# ==============================================================================
+# ✨ [보안 피드백 반영] 공통 에러 핸들러 뷰 (정보 노출 방어)
+# ==============================================================================
+def generic_error_page(request, exception=None):
+    """
+    400(잘못된 요청), 403(권한 없음), 404(페이지 없음) 에러 발생 시
+    해커에게 서버 상태를 노출하지 않기 위해 모두 동일한 에러 화면으로 연결합니다.
+    """
+    return render(request, 'base/error.html')
+
+def server_error_page(request):
+    """
+    500(서버 내부 오류) 에러 전용 뷰입니다.
+    마찬가지로 동일한 통합 에러 화면을 보여줍니다.
+    """
+    return render(request, 'base/error.html')

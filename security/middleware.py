@@ -3,7 +3,7 @@
 import logging
 from django.core.cache import cache
 from django.http import JsonResponse, HttpResponse
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render  # [수정] render 함수 추가
 from django.urls import reverse
 from security.models import ApprovalRequest, AllowedIP
 from .utils import record_audit_log
@@ -22,6 +22,7 @@ class ZeroTrustMiddleware:
             reverse('base:login'), 
             '/admin/', 
             '/static/', 
+            '/media/', # 위에서 media/ 체크하길래 통일성을 위해 추가
             '/', 
             '/health/', 
         ]
@@ -54,10 +55,8 @@ class ZeroTrustMiddleware:
 
             if req_count >= self.RATE_LIMIT:
                 # 🚨 제한 초과 시 DB 접근도, 화면 렌더링도 없이 칼차단
-                return HttpResponse(
-                    "<h1>429 Too Many Requests</h1><p>비정상적인 트래픽이 감지되어 IP가 일시적으로 차단되었습니다. 1분 후 다시 시도하세요.</p>", 
-                    status=429
-                )
+                # [보안 피드백 반영] 상세 사유(429)를 해커에게 숨기고 통합 에러 화면만 렌더링
+                return render(request, 'base/error.html', status=429)
 
             if req_count == 0:
                 cache.set(cache_key_limit, 1, self.RATE_TIME)
@@ -94,19 +93,9 @@ class ZeroTrustMiddleware:
             self._trigger_auto_request(request.user, "UNAUTHORIZED_ACCESS", payload)
             
             record_audit_log(request, "BLOCK_UNAUTHORIZED_ENV", level="CRITICAL")
-            return HttpResponse(
-                f"""
-                <div style="text-align: center; padding: 100px 20px; font-family: 'Pretendard', sans-serif;">
-                    <h1 style="color: #d93025; font-size: 32px; margin-bottom: 20px;">🚫 접근이 차단되었습니다</h1>
-                    <p style="font-size: 18px; color: #3c4043; line-height: 1.6;">
-                        현재 접속하신 환경은 <b>등록되지 않은 IP ({client_ip})</b> 입니다.<br>
-                        보안팀에 승인 요청이 자동으로 접수되었으니, 승인을 기다려주세요.
-                    </p>
-                    <a href="/" style="display: inline-block; margin-top: 30px; padding: 12px 24px; background-color: #1a73e8; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">메인으로 돌아가기</a>
-                </div>
-                """, 
-                status=403
-            )
+            
+            # [보안 피드백 반영] 해커에게 미등록 IP라는 힌트와 본인 IP를 노출하지 않고 통합 에러 화면 렌더링
+            return render(request, 'base/error.html', status=403)
 
     # --- 클래스 내부 종속 메서드 ---
     def _trigger_auto_request(self, user, action_type, payload):
