@@ -39,8 +39,17 @@ services:
       - DEBUG=1
       # ★ 핵심: 앞서 settings.py의 env.db()가 읽을 수 있도록 DATABASE_URL 하나로 합침
       - DATABASE_URL=postgres://connectfit_user:connectfit_pass@db:5432/connectfit_db
+      
+      # ✨ [해준 님 추가] entrypoint.sh의 nc(netcat) 대기 로직을 위해 명시적으로 분리된 변수
+      - DB_HOST=db
+      - DB_PORT=5432
+
       - REDIS_URL=redis://redis:6379/1
       - ALLOWED_HOSTS=localhost,127.0.0.1,web
+
+      # 🛡️ AWS 관련 설정은 실제 키를 넣기 전까지는 DEBUG=1 환경에서 
+      # settings.py의 조건문에 의해 무시되므로, 에러 방지를 위해 여기서는 제거합니다.
+
     depends_on:
       db:
         condition: service_healthy # db가 '완전히' 준비된 후 web을 켜라는 고급 설정 (팀원)
