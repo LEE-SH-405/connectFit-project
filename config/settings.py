@@ -159,25 +159,35 @@ USE_I18N = True
 USE_TZ = True
 
 # --- AWS S3 설정 (정적 파일용) ---
-AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
-AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
+#AWS_ACCESS_KEY_ID = os.getenv('AWS_ACCESS_KEY_ID')
+#AWS_SECRET_ACCESS_KEY = os.getenv('AWS_SECRET_ACCESS_KEY')
 AWS_STORAGE_BUCKET_NAME = os.getenv('AWS_STORAGE_BUCKET_NAME')
 AWS_S3_REGION_NAME = os.getenv('AWS_S3_REGION_NAME', 'ap-northeast-2')
-AWS_S3_CUSTOM_DOMAIN = f'{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com'
+AWS_S3_CUSTOM_DOMAIN = f'{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com'
+
+# ✨ [추가] S3 버킷 내의 'static' 폴더에 모으도록 지정
+AWS_LOCATION = 'static'
 
 # S3 쿼리 파라미터(인증 정보) 제거 (정적 파일은 퍼블릭 읽기가 가능해야 하므로)
 AWS_S3_QUERYSTRING_AUTH = False
 
-# 정적 파일 저장소 설정 (S3 사용)
-STATICFILES_STORAGE = 'storages.backends.s3boto3.S3Boto3Storage'
-STATIC_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/static/'
+STATIC_URL = f'https://{AWS_S3_CUSTOM_DOMAIN}/{AWS_LOCATION}/'
 
-# 기본 파일 저장소는 로컬(EFS)로 유지 (S3로 덮어쓰지 않음)
-DEFAULT_FILE_STORAGE = 'django.core.files.storage.FileSystemStorage'
+# ✨ [핵심 변경] Django 4.2+ 및 6.0 이상에서 사용하는 통합 스토리지 설정
+STORAGES = {
+    "default": {
+        # 미디어 파일(유저 업로드)은 로컬(EFS)에 저장
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        # 정적 파일(CSS, JS 등)은 S3에 저장
+        "BACKEND": "storages.backends.s3boto3.S3Boto3Storage",
+    },
+}
 
 # Static files (CSS, JavaScript, Images)
 #STATIC_URL = 'static/'
-STATIC_ROOT = os.path.join(BASE_DIR, 'static') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
+#STATIC_ROOT = os.path.join(BASE_DIR, 'static') # ✨ 추가: Nginx가 정적 파일을 찾을 폴더 지정
 
 # --- 미디어 파일(사용자가 업로드한 파일) 설정 ---
 MEDIA_URL = '/media/'

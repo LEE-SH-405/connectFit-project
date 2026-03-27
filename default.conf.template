@@ -21,11 +21,6 @@ server {
         proxy_redirect off;
     }
 
-    # 정적 파일(static) 처리
-    #location /static/ {
-    #    alias /app/static/;
-    #}
-
     # 미디어 파일(media) 처리
     location /media/ {
         alias /app/media/;
