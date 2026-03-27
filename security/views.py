@@ -108,18 +108,22 @@ class PassthroughRenderer(BaseRenderer):
         return data
 
 def mask_ip(ip):
+    # (이 함수는 기존 아키텍트님 코드 그대로 100% 유지합니다!)
     if not ip: return "0.0.0.0"
     parts = ip.split('.')
     return f"{parts[0]}.{parts[1]}.***.***" if len(parts) == 4 else ip
 
 class AuditLogDownloadView(APIView):
-    permission_classes = [IsAuditTeam]
+    permission_classes = [IsAuditTeam, IsSecurityTeam]
     renderer_classes = [PassthroughRenderer]
 
     def get(self, request):
         start_date = request.query_params.get('start_date')
         end_date = request.query_params.get('end_date')
         
+        # ✨ [수정 포인트 1] 프론트엔드에서 버튼을 누를 때 보낸 '마스킹 여부'를 스위치로 받습니다. (기본값은 무조건 True로 방어)
+        is_masked = request.query_params.get('mask_ip', 'true').lower() == 'true'
+
         logs = AuditLog.objects.all().order_by('-created_at')
 
         if start_date:
@@ -127,36 +131,42 @@ class AuditLogDownloadView(APIView):
         if end_date:
             logs = logs.filter(created_at__date__lte=parse_date(end_date))
 
+        # ✨ [수정 포인트 2] 누군가 원본 IP(마스킹 해제)를 뽑아갔다면, 감사 로그의 경고 레벨을 'CRITICAL(심각)'로 확 올려버립니다!
         record_audit_log(
             request, 
             action="AUDIT_LOG_EXPORT", 
-            level="WARNING",
-            details={"format": "CSV", "filters": {"start": start_date, "end": end_date}}
+            level="WARNING" if is_masked else "CRITICAL",
+            details={"format": "CSV", "filters": {"start": start_date, "end": end_date}, "is_masked": is_masked}
         )
 
         def stream():
             pseudo_buffer = Echo()
             writer = csv.writer(pseudo_buffer)
             
-            # [핵심 수정] CSV 헤더에서 "Device ID" 열을 삭제했습니다.
             yield writer.writerow(["ID", "User", "Action", "Level", "IP", "Created At", "Details"])
             
             for log in logs:
-                # [핵심 수정] log.device_id 속성 호출 부분을 완전히 제거했습니다.
+                # ✨ [수정 포인트 3] 스위치(is_masked)가 켜져 있을 때만 아키텍트님의 mask_ip() 함수를 통과시킵니다.
+                final_ip = mask_ip(log.ip_address) if is_masked else (log.ip_address or "0.0.0.0")
+
                 yield writer.writerow([
                     log.id, 
                     log.user.username if log.user else 'System/Anonymous', 
                     log.action, 
                     log.level, 
-                    mask_ip(log.ip_address), 
+                    final_ip, # 👈 상황에 맞게 변환된 IP를 꽂아줍니다.
                     log.created_at.strftime('%Y-%m-%d %H:%M:%S'), 
                     log.details
                 ])
 
         response = StreamingHttpResponse(stream(), content_type="text/csv")
-        response['Content-Disposition'] = 'attachment; filename="audit_logs.csv"'
+        
+        # ✨ [수정 포인트 4] 다운로드되는 파일 이름도 용도에 맞게 바꿔줍니다.
+        filename = "audit_logs_masked.csv" if is_masked else "audit_logs_raw.csv"
+        response['Content-Disposition'] = f'attachment; filename="{filename}"'
+        
         return response
-
+    
 class SecurityDashboardView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     model = AuditLog
     template_name = 'security/dashboard.html'

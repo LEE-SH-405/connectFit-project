@@ -1,84 +1,72 @@
 <html>
 <head>
     <title>Secure Log Export</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
 </head>
-<body>
-    <h2>보안 감사 로그 추출 (관리자 전용)</h2>
+<body style="font-family: sans-serif; padding: 20px;">
+    <h2><i class="fas fa-shield-alt"></i> 보안 감사 로그 추출 (관리자 전용)</h2>
     <p>기기 식별 및 권한 확인 후 다운로드가 시작됩니다.</p>
     
-    <button id="downloadBtn">보안 로그 다운로드 (.csv)</button>
+    <div style="display: flex; gap: 10px; margin-top: 20px;">
+        <button onclick="downloadSecureLog(true)" style="background-color: #1a73e8; color: white; padding: 10px 20px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
+            <i class="fas fa-file-export"></i> 외부 제출용 (IP 마스킹)
+        </button>
+        
+        <button onclick="downloadSecureLog(false)" style="background-color: #d93025; color: white; padding: 10px 20px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer;">
+            <i class="fas fa-search-location"></i> 내부 분석용 (원본 IP)
+        </button>
+    </div>
 
     <script>
-        let deviceId = localStorage.getItem('X-Device-ID');
-            if (!deviceId) {
-                // 없으면 새로 생성하고 저장 (고유성 유지)
-                deviceId = 'DEV-' + crypto.randomUUID().split('-')[0].toUpperCase();
-                localStorage.setItem('X-Device-ID', deviceId);
-            }
-
-            async function downloadSecureLog() {
-                try {
-                    // 2. 실제 API 호출 (헤더 주입의 핵심)
-                    const response = await fetch('/api/security/download-logs/', {
-                        method: 'GET',
-                        headers: {
-                            'X-Device-ID': deviceId,  // 여기서 우리가 원하던 헤더가 들어갑니다!
-                            'Accept': 'text/csv'
-                        }
-                    });
-
-                    if (!response.ok) throw new Error('권한이 없거나 미승인 기기입니다.');
-
-                    // 3. 스트리밍 데이터를 파일(Blob)로 변환
-                    const blob = await response.blob();
-                    const url = window.URL.createObjectURL(blob);
-                    
-                    // 4. 가상 링크를 만들어 클릭 트리거 (다운로드 시작)
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `audit_logs_${new Date().toISOString().slice(0,10)}.csv`;
-                    document.body.appendChild(a);
-                    a.click();
-                    
-                    // 메모리 해제
-                    window.URL.revokeObjectURL(url);
-                    a.remove();
-
-                } catch (error) {
-                    alert(error.message);
+        // ✨ 중복되던 로직을 하나의 깔끔한 비동기 함수로 통합했습니다.
+        async function downloadSecureLog(isMasked) {
+            try {
+                // 1. 기기 ID 준비 (없으면 생성)
+                let deviceId = localStorage.getItem('X-Device-ID');
+                if (!deviceId) {
+                    deviceId = 'DEV-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+                    localStorage.setItem('X-Device-ID', deviceId);
                 }
-            }
-        document.getElementById('downloadBtn').onclick = async function() {
-            // 1. 기기 ID 준비 (없으면 생성)
-            let deviceId = localStorage.getItem('X-Device-ID');
-            if (!deviceId) {
-                deviceId = 'DEV-' + Math.random().toString(36).substr(2, 9).toUpperCase();
-                localStorage.setItem('X-Device-ID', deviceId);
-            }
 
-            // 2. 헤더를 담아서 실제 API 호출
-            const response = await fetch('/api/security/download-logs/', {
-                method: 'GET',
-                headers: {
-                    'X-Device-ID': deviceId,
-                    'Accept': 'text/csv'
+                // 2. ✨ 백엔드에 마스킹 여부를 쿼리 파라미터(?mask_ip=...)로 전달합니다.
+                const apiUrl = `/api/security/download-logs/?mask_ip=${isMasked}`;
+
+                // 3. 기기 식별 헤더를 담아서 API 호출
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'X-Device-ID': deviceId,
+                        'Accept': 'text/csv'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`권한이 없거나 미승인 기기입니다. (상태 코드: ${response.status})`);
                 }
-            });
 
-            if (response.ok) {
-                // 3. 받은 스트림 데이터를 파일로 변환
+                // 4. 스트리밍 데이터를 파일(Blob)로 변환
                 const blob = await response.blob();
                 const url = window.URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = "audit_logs_" + new Date().toISOString().split('T')[0] + ".csv";
+                
+                // 5. ✨ 마스킹 여부에 따라 다운로드되는 파일 이름을 다르게 지정합니다.
+                const dateStr = new Date().toISOString().split('T')[0];
+                const fileNameType = isMasked ? "masked" : "raw";
+                a.download = `audit_logs_${fileNameType}_${dateStr}.csv`;
+                
+                // 6. 가상 링크 클릭 트리거 (다운로드 시작)
                 document.body.appendChild(a);
                 a.click();
+                
+                // 7. 메모리 해제
                 window.URL.revokeObjectURL(url);
-            } else {
-                alert("권한이 없거나 미승인 기기입니다. (Status: " + response.status + ")");
+                a.remove();
+
+            } catch (error) {
+                alert(error.message);
             }
-        };
+        }
     </script>
 </body>
 </html>
