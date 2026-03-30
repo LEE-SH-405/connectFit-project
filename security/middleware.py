@@ -1,5 +1,3 @@
-# security/middleware.py
-
 import logging
 from django.core.cache import cache
 from django.http import JsonResponse, HttpResponse
@@ -31,31 +29,27 @@ class ZeroTrustMiddleware:
         if request.path.startswith('/static/') or request.path.startswith('/media/') or request.path.startswith('/health/'):
             return self.get_response(request)
 
-        # ✨ [Step 1] Redis를 활용한 '허가된 IP' 초고속 조회 (DB 부하 방지)
+        # [Step 1] Redis를 활용한 '허가된 IP' 초고속 조회 (DB 부하 방지)
         cache_key_trusted = f"trusted_ip_{client_ip}"
         is_ip_trusted = cache.get(cache_key_trusted)
 
         if is_ip_trusted is None:
-            # Redis에 정보가 없으면 딱 한 번만 DB를 찔러봄
             is_ip_trusted = AllowedIP.objects.filter(ip_address=client_ip, is_active=True).exists()
             
             if is_ip_trusted:
-                # [수정] 정상 허가된 IP는 5분(300초) 동안 길게 기억 (서버 성능 극대화)
                 cache.set(cache_key_trusted, True, 300)
             else:
-                # 🚨 [수정] 미등록 IP는 단 3초만 기억!
-                # (보안팀이 승인 버튼을 누르면 길어도 3초 뒤엔 하이패스로 통과되도록 튜닝)
                 cache.set(cache_key_trusted, False, 3)
 
-        # ✨ [Step 2] '미등록 IP'에만 가혹한 DDoS 방어막 가동
+        # [Step 2] '미등록 IP'에만 가혹한 DDoS 방어막 가동
         if not is_ip_trusted and not request.user.is_authenticated:
             cache_key_limit = f"ddos_block_{client_ip}"
             req_count = cache.get(cache_key_limit, 0)
 
             if req_count >= self.RATE_LIMIT:
-                # 🚨 제한 초과 시 DB 접근도, 화면 렌더링도 없이 칼차단
+                # ✨ [핵심 수정] 무서운 429 텍스트 대신, 깔끔한 통일된 차단 화면을 띄워줍니다.
                 return HttpResponse(
-                    "<h1>429 Too Many Requests</h1><p>비정상적인 트래픽이 감지되어 IP가 일시적으로 차단되었습니다. 1분 후 다시 시도하세요.</p>", 
+                    self._get_block_html(client_ip, "비정상적인 트래픽이 감지되어 일시적으로 접근이 제한되었습니다.<br>1분 후 다시 시도해 주세요."), 
                     status=429
                 )
 
@@ -76,7 +70,6 @@ class ZeroTrustMiddleware:
 
         # [Step 5] 최종 시나리오 분기
         if is_ip_trusted:
-            # 정상 허가된 유저는 카운팅 없이 쾌적하게 서비스 이용
             if request.user.is_authenticated:
                 if not self.verify_session_integrity(request, client_ip):
                     request.session.flush()
@@ -85,7 +78,6 @@ class ZeroTrustMiddleware:
             else:
                 return redirect(f"{reverse('base:login')}?next={request.path}")
         else:
-            # 미등록 IP가 메인/로그인 화면 외의 곳을 찌르면 승인 요청 자동 생성 후 튕겨냄
             payload = {
                 "ip_address": client_ip,
                 "user_id": request.user.id if request.user.is_authenticated else None,
@@ -94,25 +86,31 @@ class ZeroTrustMiddleware:
             self._trigger_auto_request(request.user, "UNAUTHORIZED_ACCESS", payload)
             
             record_audit_log(request, "BLOCK_UNAUTHORIZED_ENV", level="CRITICAL")
+            
+            # ✨ [핵심 수정] 미등록 IP 차단 시에도 동일한 UI 템플릿을 호출하여 사용합니다.
             return HttpResponse(
-                f"""
-                <div style="text-align: center; padding: 100px 20px; font-family: 'Pretendard', sans-serif;">
-                    <h1 style="color: #d93025; font-size: 32px; margin-bottom: 20px;">🚫 접근이 차단되었습니다</h1>
-                    <p style="font-size: 18px; color: #3c4043; line-height: 1.6;">
-                        현재 접속하신 환경은 <b>등록되지 않은 IP ({client_ip})</b> 입니다.<br>
-                        보안팀에 승인 요청이 자동으로 접수되었으니, 승인을 기다려주세요.
-                    </p>
-                    <a href="/" style="display: inline-block; margin-top: 30px; padding: 12px 24px; background-color: #1a73e8; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">메인으로 돌아가기</a>
-                </div>
-                """, 
+                self._get_block_html(client_ip, "보안팀에 승인 요청이 자동으로 접수되었으니, 승인을 기다려주세요."), 
                 status=403
             )
 
     # --- 클래스 내부 종속 메서드 ---
+    
+    # ✨ [추가] 차단 화면 HTML을 만들어주는 공통 렌더링 함수
+    def _get_block_html(self, client_ip, detail_message):
+        return f"""
+        <div style="text-align: center; padding: 100px 20px; font-family: 'Pretendard', sans-serif;">
+            <h1 style="color: #d93025; font-size: 32px; margin-bottom: 20px;">🚫 접근이 차단되었습니다</h1>
+            <p style="font-size: 18px; color: #3c4043; line-height: 1.6;">
+                현재 접속하신 환경(<b>IP: {client_ip}</b>)은 안전하지 않거나 등록되지 않았습니다.<br>
+                {detail_message}
+            </p>
+            <a href="/" style="display: inline-block; margin-top: 30px; padding: 12px 24px; background-color: #1a73e8; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">메인으로 돌아가기</a>
+        </div>
+        """
+
     def _trigger_auto_request(self, user, action_type, payload):
         maker = user if (user and user.is_authenticated) else None
         
-        # [핵심 수정] 중복 요청 완벽 차단 로직
         exists = ApprovalRequest.objects.filter(
             action_type=action_type,
             status='PENDING',
@@ -131,7 +129,6 @@ class ZeroTrustMiddleware:
     def get_client_ip(self, request):
             x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
             if x_forwarded_for:
-                # 복잡한 필터링 루프를 제거하고, 명찰의 첫 번째 IP를 진짜 IP로 인정합니다.
                 ips = [ip.strip() for ip in x_forwarded_for.split(',')]
                 return ips[0] 
             return request.META.get('REMOTE_ADDR')

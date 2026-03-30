@@ -23,6 +23,7 @@ from .permissions import IsSecurityTeam, IsAuditTeam
 from .registry import APPROVAL_HANDLERS
 from django.shortcuts import get_object_or_404
 from .models import AllowedIP
+from django.http import HttpResponseForbidden
 
 class AuditLogListView(views.APIView):
     permission_classes = [IsSecurityTeam | IsAuditTeam]
@@ -175,7 +176,7 @@ class SecurityDashboardView(LoginRequiredMixin, UserPassesTestMixin, ListView):
     permission_classes = [IsSecurityTeam]
     
     def test_func(self):
-        # ✨ [핵심 해결] 시스템의 주인인 슈퍼유저는 프리패스로 통과시킵니다!
+        # 시스템의 주인인 슈퍼유저는 프리패스로 통과!
         if self.request.user.is_superuser or getattr(self.request.user, 'role', None) == 'SUPER':
             return True
             
@@ -183,9 +184,23 @@ class SecurityDashboardView(LoginRequiredMixin, UserPassesTestMixin, ListView):
         return IsSecurityTeam().has_permission(self.request, self)
         
     def handle_no_permission(self):
-        from django.contrib import messages
-        messages.error(self.request, "보안팀 전용 대시보드입니다. 접근 권한이 없습니다.")
-        return super().handle_no_permission()
+        # ✨ [추가] 몰래 접근하려 한 기록을 보안 로그에 남깁니다.
+        if self.request.user.is_authenticated:
+            record_audit_log(self.request, "UNAUTHORIZED_DASHBOARD_ACCESS", level="WARNING")
+
+        # ✨ [핵심 수정] 장고의 기본 에러 페이지나 리다이렉트 대신, 미들웨어와 통일된 차단 화면을 렌더링합니다!
+        html_content = f"""
+        <div style="text-align: center; padding: 100px 20px; font-family: 'Pretendard', sans-serif;">
+            <h1 style="color: #d93025; font-size: 32px; margin-bottom: 20px;">🚫 접근이 차단되었습니다</h1>
+            <p style="font-size: 18px; color: #3c4043; line-height: 1.6;">
+                현재 로그인하신 계정(<b>{self.request.user.username if self.request.user.is_authenticated else '익명'}</b>)은<br>
+                <b>해당 메뉴에 접근할 권한이 없습니다.</b> (보안팀 전용)
+            </p>
+            <a href="/" style="display: inline-block; margin-top: 30px; padding: 12px 24px; background-color: #1a73e8; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">메인으로 돌아가기</a>
+        </div>
+        """
+        # 상태 코드 403(Forbidden)과 함께 예쁜 화면을 반환합니다.
+        return HttpResponseForbidden(html_content)
     
 from django.core.cache import cache
 class RevokeIPView(APIView):
