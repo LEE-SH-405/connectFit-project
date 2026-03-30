@@ -13,7 +13,7 @@ class ZeroTrustMiddleware:
         self.get_response = get_response
         
         # 미등록 IP 전용 족쇄 (1분 10회)
-        self.RATE_LIMIT = 10  
+        self.RATE_LIMIT = 20  
         self.RATE_TIME = 60   
 
     def __call__(self, request):
