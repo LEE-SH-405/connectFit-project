@@ -20,7 +20,8 @@ environ.Env.read_env(os.path.join(BASE_DIR, '.env'))
 SECRET_KEY = 'django-insecure-b^w70w@yx#$2#mtxs2#gb3v^5icq9#^^%8qbq+$g&2ljc+w+cv'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# .env 파일이나 ECS 작업 정의(Task Definition) 환경 변수에 DJANGO_DEBUG=True (개발용) / False (배포용) 설정
+DEBUG = env.bool('DJANGO_DEBUG', default=False)
 
 ALLOWED_HOSTS = ['*']
 
