@@ -1,0 +1,202 @@
+{% extends 'base/base.html' %}
+
+{% block title %}ConnectFit - 쪽지함{% endblock %}
+
+{% block nav_message %}active{% endblock %}
+
+{% block content %}
+<style>
+    .inbox-wrapper {
+        padding: 40px;
+        background-color: #f4f7f6;
+        min-height: calc(100vh - 60px);
+    }
+
+    .inbox-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+
+    .page-title {
+        font-size: 24px;
+        font-weight: 700;
+        color: #202124;
+        margin-bottom: 25px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f1f1f1;
+    }
+
+    .btn-send {
+        background-color: #0d6efd;
+        color: white;
+        padding: 8px 16px;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: 0.2s;
+    }
+    .btn-send:hover {
+        background-color: #0b5ed7;
+        color: white;
+    }
+
+    .custom-table th {
+        background-color: #f8f9fa;
+        color: #455a64;
+        font-weight: 700;
+        padding: 15px;
+        border-bottom: 2px solid #dee2e6;
+        white-space: nowrap;
+    }
+
+    .custom-table td {
+        padding: 15px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f1f1;
+        color: #546e7a;
+    }
+
+    .unread-message {
+        font-weight: 800;
+        color: #212529 !important;
+    }
+    
+    .message-link {
+        text-decoration: none;
+        color: inherit;
+        display: block;
+        transition: color 0.2s;
+    }
+    .message-link:hover {
+        color: #0d6efd !important;
+        text-decoration: underline;
+    }
+
+    .btn-delete {
+        color: #adb5bd;
+        transition: color 0.2s;
+        border: none;
+        background: none;
+        cursor: pointer;
+    }
+    .btn-delete:hover {
+        color: #dc3545;
+    }
+
+    /* ✨ 파일 아이콘 전용 스타일 추가 */
+    .file-clip {
+        color: #9aa0a6;
+        margin-left: 6px;
+        font-size: 13px;
+    }
+</style>
+
+<div class="inbox-wrapper">
+    {% if messages %}
+        {% for message in messages %}
+            <div class="django-alert" style="max-width: 1000px; margin: 0 auto 20px; background-color: #d1e7dd; color: #0f5132; padding: 15px; border-radius: 8px; position: relative; border: 1px solid #badbcc; transition: opacity 0.5s ease; display: flex; align-items: center; justify-content: space-between;">
+                <div>
+                    <i class="fas fa-check-circle" style="margin-right: 10px;"></i> {{ message }}
+                </div>
+                <button type="button" onclick="this.parentElement.remove();" style="border: none; background: none; cursor: pointer; font-size: 20px; color: #0f5132; line-height: 1;">&times;</button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="inbox-card">
+        <div class="page-title">
+            <div>
+                <i class="fas fa-envelope-open-text" style="color: #0d6efd; margin-right: 10px;"></i> 받은 쪽지함
+            </div>
+            <a href="{% url 'messenger:send_message' %}" class="btn-send">
+                <i class="fas fa-paper-plane"></i> 쪽지 보내기
+            </a>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table custom-table text-center mb-0" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th style="width: 10%;">상태</th>
+                        <th style="width: 20%;">보낸 사람</th>
+                        <th style="width: 40%; text-align: left; padding-left: 20px;">내용</th>
+                        <th style="width: 20%;">받은 시간</th>
+                        <th style="width: 10%;">삭제</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if received_messages %}
+                        {% for msg in received_messages %}
+                        <tr>
+                            <td>
+                                {% if msg.is_read %}
+                                    <i class="far fa-envelope-open" style="color: #adb5bd;"></i>
+                                {% else %}
+                                    <i class="fas fa-envelope" style="color: #dc3545;"></i>
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold">{{ msg.sender.username }}</td>
+                            
+                            <td class="text-start {% if not msg.is_read %}unread-message{% endif %}" style="text-align: left; padding-left: 20px;">
+                                <a href="{% url 'messenger:read_message' msg.id %}" class="message-link" style="display: inline-block;">
+                                    {{ msg.content|truncatechars:30 }}
+                                    
+                                    {% if msg.files.all %}
+                                        <i class="fas fa-paperclip file-clip" title="첨부파일 있음"></i>
+                                    {% endif %}
+                                </a>
+                            </td>
+                            
+                            <td>{{ msg.sent_at|date:"Y-m-d H:i" }}</td>
+                            <td>
+                                <a href="{% url 'messenger:delete_message' msg.id %}" 
+                                   class="btn-delete" 
+                                   onclick="return confirm('이 쪽지를 영구히 삭제하시겠습니까?');">
+                                    <i class="fas fa-trash-alt"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="5" class="py-5 text-muted" style="padding: 50px 0;">
+                                <i class="fas fa-inbox fa-3x mb-3" style="color: #dee2e6; font-size: 3em; margin-bottom: 15px; display: block;"></i>
+                                도착한 쪽지가 없습니다.
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // ✨ 해준 님의 알림창 관리 스크립트 완벽 보존
+    window.addEventListener('load', function() {
+        const alerts = document.querySelectorAll('.django-alert');
+        
+        alerts.forEach(function(alert) {
+            // 5초(5000ms) 후에 자동으로 사라지게 하는 기능
+            setTimeout(function() {
+                if (alert && alert.parentNode) {
+                    alert.style.opacity = '0'; // 스르륵 효과
+                    setTimeout(function() {
+                        alert.remove(); // 완전히 제거
+                    }, 500);
+                }
+            }, 5000);
+        });
+    });
+</script>
+{% endblock %}

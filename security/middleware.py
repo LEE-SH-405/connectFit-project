@@ -1,0 +1,136 @@
+# security/middleware.py
+
+import logging
+from django.core.cache import cache
+from django.http import JsonResponse, HttpResponse
+from django.shortcuts import redirect, render  # [수정] render 함수 추가
+from django.urls import reverse
+from security.models import ApprovalRequest, AllowedIP
+from .utils import record_audit_log
+
+class ZeroTrustMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+        
+        # 미등록 IP 전용 족쇄 (1분 10회)
+        self.RATE_LIMIT = 20  
+        self.RATE_TIME = 60   
+
+    def __call__(self, request):
+        # [Step 0] 진짜 클라이언트 IP 추출
+        exempt_paths = [
+            reverse('base:login'), 
+            '/admin/', 
+            '/static/', 
+            '/media/', # 위에서 media/ 체크하길래 통일성을 위해 추가
+            '/', 
+            '/health/', 
+        ]
+        client_ip = self.get_client_ip(request)
+
+        # 정적 파일이나 헬스체크는 검사 없이 초고속 통과
+        if request.path.startswith('/static/') or request.path.startswith('/media/') or request.path.startswith('/health/'):
+            return self.get_response(request)
+
+        # ✨ [Step 1] Redis를 활용한 '허가된 IP' 초고속 조회 (DB 부하 방지)
+        cache_key_trusted = f"trusted_ip_{client_ip}"
+        is_ip_trusted = cache.get(cache_key_trusted)
+
+        if is_ip_trusted is None:
+            # Redis에 정보가 없으면 딱 한 번만 DB를 찔러봄
+            is_ip_trusted = AllowedIP.objects.filter(ip_address=client_ip, is_active=True).exists()
+            
+            if is_ip_trusted:
+                # [수정] 정상 허가된 IP는 5분(300초) 동안 길게 기억 (서버 성능 극대화)
+                cache.set(cache_key_trusted, True, 300)
+            else:
+                # 🚨 [수정] 미등록 IP는 단 3초만 기억!
+                # (보안팀이 승인 버튼을 누르면 길어도 3초 뒤엔 하이패스로 통과되도록 튜닝)
+                cache.set(cache_key_trusted, False, 3)
+
+        # ✨ [Step 2] '미등록 IP'에만 가혹한 DDoS 방어막 가동
+        if not is_ip_trusted and not request.user.is_authenticated:
+            cache_key_limit = f"ddos_block_{client_ip}"
+            req_count = cache.get(cache_key_limit, 0)
+
+            if req_count >= self.RATE_LIMIT:
+                # 🚨 제한 초과 시 DB 접근도, 화면 렌더링도 없이 칼차단
+                # [보안 피드백 반영] 상세 사유(429)를 해커에게 숨기고 통합 에러 화면만 렌더링
+                return render(request, 'base/error.html', status=429)
+
+            if req_count == 0:
+                cache.set(cache_key_limit, 1, self.RATE_TIME)
+            else:
+                cache.incr(cache_key_limit)
+
+        # [Step 3] 예외 경로 통과
+        for path in exempt_paths:
+            if request.path == path or (path != '/' and request.path.startswith(path)):
+                return self.get_response(request)
+                
+        # [Step 4] 최고관리자 프리패스
+        if request.user.is_authenticated:
+            if request.user.is_superuser or getattr(request.user, 'role', None) == 'SUPER':
+                return self.get_response(request)
+
+        # [Step 5] 최종 시나리오 분기
+        if is_ip_trusted:
+            # 정상 허가된 유저는 카운팅 없이 쾌적하게 서비스 이용
+            if request.user.is_authenticated:
+                if not self.verify_session_integrity(request, client_ip):
+                    request.session.flush()
+                    return JsonResponse({"error": "Session anomaly."}, status=401)
+                return self.get_response(request)
+            else:
+                return redirect(f"{reverse('base:login')}?next={request.path}")
+        else:
+            # 미등록 IP가 메인/로그인 화면 외의 곳을 찌르면 승인 요청 자동 생성 후 튕겨냄
+            payload = {
+                "ip_address": client_ip,
+                "user_id": request.user.id if request.user.is_authenticated else None,
+                "attempt_path": request.path
+            }
+            self._trigger_auto_request(request.user, "UNAUTHORIZED_ACCESS", payload)
+            
+            record_audit_log(request, "BLOCK_UNAUTHORIZED_ENV", level="CRITICAL")
+            
+            # [보안 피드백 반영] 해커에게 미등록 IP라는 힌트와 본인 IP를 노출하지 않고 통합 에러 화면 렌더링
+            return render(request, 'base/error.html', status=403)
+
+    # --- 클래스 내부 종속 메서드 ---
+    def _trigger_auto_request(self, user, action_type, payload):
+        maker = user if (user and user.is_authenticated) else None
+        
+        # [핵심 수정] 중복 요청 완벽 차단 로직
+        exists = ApprovalRequest.objects.filter(
+            action_type=action_type,
+            status='PENDING',
+            payload__ip_address=payload.get('ip_address')
+        ).exists()
+
+        if not exists:
+            ApprovalRequest.objects.create(
+                maker=maker,
+                action_type=action_type,
+                payload=payload,
+                reason="미등록 IP 접속 시도 (시스템 자동 감지)"
+            )
+
+    # --- 유틸리티 메서드들 ---
+    def get_client_ip(self, request):
+            x_forwarded_for = request.META.get('HTTP_X_FORWARDED_FOR')
+            if x_forwarded_for:
+                # 복잡한 필터링 루프를 제거하고, 명찰의 첫 번째 IP를 진짜 IP로 인정합니다.
+                ips = [ip.strip() for ip in x_forwarded_for.split(',')]
+                return ips[0] 
+            return request.META.get('REMOTE_ADDR')
+
+    def verify_session_integrity(self, request, current_ip):
+        stored_ip = request.session.get('initial_ip')
+        stored_ua = request.session.get('initial_ua')
+        current_ua = request.META.get('HTTP_USER_AGENT')
+        if not stored_ip or not stored_ua:
+            request.session['initial_ip'] = current_ip
+            request.session['initial_ua'] = current_ua
+            return True
+        return stored_ip == current_ip and stored_ua == current_ua

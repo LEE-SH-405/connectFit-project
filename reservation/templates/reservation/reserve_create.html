@@ -1,0 +1,147 @@
+{% extends "base/base.html" %}
+
+{% block content %}
+<style>
+    /* 예약 페이지 전용 스타일 */
+    .reserve-page-wrapper {
+        padding: 0.5rem 2.5rem 2.5rem 2.5rem;
+        background-color: #f8f9fa;
+        min-height: 100vh;
+    }
+
+    .form-card {
+        background: #fff;
+        border-radius: 8px;
+        border: 1px solid #dee2e6;
+        padding: 3rem;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        max-width: 900px;
+        margin: 0 auto; 
+    }
+
+    .form-label {
+        font-weight: 700;
+        color: #333;
+        margin-bottom: 0.6rem;
+    }
+
+    /* 안내 박스 스타일 */
+    .info-notice-box {
+        background-color: #f0f9ff;
+        border-radius: 6px;
+        padding: 1.5rem;
+        margin: 2rem 0;
+        color: #0369a1;
+        font-size: 0.9rem;
+        border: 1px solid #bae6fd;
+    }
+
+    .btn-submit {
+        background-color: #0d6efd;
+        color: white;
+        font-weight: 700;
+        padding: 0.6rem 2rem;
+        border-radius: 6px;
+        border: none;
+    }
+
+    .btn-cancel {
+        background-color: #fff;
+        color: #6c757d;
+        font-weight: 700;
+        padding: 0.6rem 2rem;
+        border-radius: 6px;
+        border: 1px solid #dee2e6;
+        text-decoration: none;
+    }
+</style>
+
+<div class="reserve-page-wrapper">
+    <div class="mb-4 mx-auto" style="max-width: 900px;">
+        <h2 class="fw-bold mb-0 text-dark">{% if is_edit %}예약 수정하기{% else %}예약하기{% endif %}</h2>
+        <p class="text-muted mt-2">필요한 정보를 입력하여 시설 이용을 신청하세요.</p>
+    </div>
+
+    {% if messages %}
+    <div class="mx-auto mb-4" style="max-width: 900px;">
+        {% for message in messages %}
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="form-card">
+        <form method="post" id="reserveForm">
+            {% csrf_token %}
+            
+            <div class="mb-4">
+                <label class="form-label">시설</label>
+                {{ form.facility }}
+                <div class="form-text text-muted">예약 가능한 시설을 목록에서 선택해 주세요.</div>
+            </div>
+
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <label class="form-label">날짜</label>
+                    {{ form.date }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">시작 시간</label>
+                    {{ form.start_time }}
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">종료 시간</label>
+                    {{ form.end_time }}
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label">사유</label>
+                {{ form.reason }}
+            </div>
+
+            <div class="info-notice-box">
+                <h6 class="fw-bold mb-2">안내사항</h6>
+                <ul class="mb-0">
+                    <li>모든 예약은 접수 후 <strong>관리자 승인</strong>이 완료되어야 확정됩니다.</li>
+                    <li>이미 승인된 예약이 있는 시간대에는 중복 예약이 불가능합니다.</li>
+                    <li>예약 취소는 예약 시작 1시간 전까지만 가능합니다.</li>
+                </ul>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn-submit shadow-sm">{% if is_edit %}수정 완료{% else %}예약 신청{% endif %}</button>
+                <a href="{% url 'reservation:calendar' %}" class="btn-cancel shadow-sm">취소</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// ✨ 시작 시간 변경 시 종료 시간을 +30분으로 자동 세팅하는 스크립트
+document.addEventListener('DOMContentLoaded', function() {
+    const startTimeInput = document.querySelector('input[name="start_time"]');
+    const endTimeInput = document.querySelector('input[name="end_time"]');
+
+    if(startTimeInput && endTimeInput) {
+        startTimeInput.addEventListener('change', function() {
+            const timeVal = startTimeInput.value; 
+            if(timeVal) {
+                const [hours, minutes] = timeVal.split(':').map(Number);
+                let newDate = new Date();
+                newDate.setHours(hours);
+                newDate.setMinutes(minutes + 30); // 30분 추가
+
+                const newHours = String(newDate.getHours()).padStart(2, '0');
+                const newMinutes = String(newDate.getMinutes()).padStart(2, '0');
+                endTimeInput.value = `${newHours}:${newMinutes}`;
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

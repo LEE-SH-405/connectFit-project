@@ -1,0 +1,105 @@
+{% extends "base/base.html" %}
+
+{% block title %}통합 관리 대시보드{% endblock %}
+
+{% block content %}
+<style>
+    .dash-wrapper { padding: 30px; background-color: #f4f7f6; min-height: calc(100vh - 60px); }
+    .dash-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+    .card { background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 1px solid #e0e0e0; }
+    .card-title { font-size: 16px; font-weight: 700; color: #333; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+    
+    .table-custom { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .table-custom th { background: #f8f9fa; padding: 12px; text-align: center; border-bottom: 2px solid #eee; color: #546e7a; font-weight: 700; }
+    .table-custom td { padding: 14px 12px; border-bottom: 1px solid #f1f1f1; text-align: center; color: #455a64; }
+    
+    /* 제목 링크 스타일 */
+    .req-link { color: #0288d1; font-weight: 600; text-decoration: none; transition: 0.2s; }
+    .req-link:hover { color: #01579b; text-decoration: underline; }
+
+    /* 상태별 배지 색상 디테일 */
+    .status-badge { padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; display: inline-block; }
+    .status-PENDING { background: #fff3e0; color: #ef6c00; }     /* 접수 대기: 주황 */
+    .status-IN_PROGRESS { background: #e3f2fd; color: #1976d2; } /* 처리 중: 파랑 */
+    .status-COMPLETED { background: #e8f5e9; color: #2e7d32; }   /* 완료: 초록 */
+    .status-REJECTED { background: #ffe9e9; color: #d32f2f; }    /* 반려: 빨강 */
+</style>
+
+<div class="dash-wrapper">
+    <div class="dash-header">
+        <h2 style="margin: 0; color: #263238;"><i class="fas fa-chart-pie text-primary me-2"></i>통합 관리 대시보드</h2>
+        <span style="background: #263238; color: white; padding: 6px 15px; border-radius: 20px; font-size: 13px; font-weight: 600;">{{ user_dept }} 권한</span>
+    </div>
+
+    <div class="stat-grid">
+        <div class="card">
+            <div class="card-title"><i class="fas fa-inbox text-warning"></i> 부서 수신 요청 내역</div>
+            <div class="table-responsive">
+                <table class="table-custom">
+                    <thead>
+                        <tr>
+                            <th style="width: 15%;">요청자</th>
+                            <th style="width: 50%;">제목</th>
+                            <th style="width: 15%;">날짜</th>
+                            <th style="width: 20%;">상태</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in incoming_requests %}
+                        <tr>
+                            <td><strong>{{ req.requester.username }}</strong></td>
+                            <td style="text-align: left;">
+                                <a href="{% url 'management:request_detail' req.id %}" class="req-link">
+                                    {{ req.title }}
+                                </a>
+                            </td>
+                            <td style="color: #90a4ae;">{{ req.created_at|date:"m/d" }}</td>
+                            <td>
+                                <span class="status-badge status-{{ req.status }}">
+                                    {{ req.get_status_display }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" style="padding: 60px; color: #90a4ae; text-align: center;">새로운 요청이 없습니다.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title"><i class="fas fa-history text-success"></i> 인사 정보 변경 이력 (Audit)</div>
+            <div class="table-responsive">
+                <table class="table-custom">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%;">대상</th>
+                            <th style="width: 20%;">항목</th>
+                            <th style="width: 40%;">변경 내용</th>
+                            <th style="width: 20%;">일시</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for log in history_logs %}
+                        <tr>
+                            <td><strong>{{ log.target_user.username }}</strong></td>
+                            <td><span style="background: #eceff1; padding: 2px 6px; border-radius: 4px; font-size: 12px;">{{ log.change_category }}</span></td>
+                            <td style="font-size: 13px;">
+                                <span class="text-muted">{{ log.previous_value }}</span> 
+                                <i class="fas fa-arrow-right mx-1" style="font-size: 10px; color: #cfd8dc;"></i> 
+                                <span class="text-dark fw-bold">{{ log.new_value }}</span>
+                            </td>
+                            <td style="font-size: 12px; color: #90a4ae;">{{ log.created_at|date:"m/d H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" style="padding: 60px; color: #90a4ae; text-align: center;">기록된 이력이 없습니다.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

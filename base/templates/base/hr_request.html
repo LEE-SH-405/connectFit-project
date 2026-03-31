@@ -1,0 +1,232 @@
+{% extends 'base/base.html' %}
+
+{% block title %}ConnectFit - 행정 요청{% endblock %}
+
+{% block extra_css %}
+<style>
+    .hr-container {
+        padding: 30px;
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    /* 카드 공통 스타일 */
+    .hr-card {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+        border: 1px solid #e0e0e0;
+        margin-bottom: 20px;
+        overflow: hidden;
+    }
+
+    .card-header {
+        background-color: #b3e5fc; /* 사이드바와 동일한 연청색 */
+        padding: 15px 20px;
+        font-weight: 700;
+        color: #01579b;
+        display: flex;
+        align-items: center;
+        border-bottom: 1px solid #81d4fa;
+    }
+
+    .card-body {
+        padding: 25px;
+    }
+
+    /* 폼 스타일 */
+    .form-group {
+        margin-bottom: 20px;
+    }
+
+    .form-group label {
+        display: block;
+        font-weight: 600;
+        color: #455a64;
+        margin-bottom: 8px;
+        font-size: 14px;
+    }
+
+    .form-control, .form-select {
+        width: 100%;
+        padding: 12px 15px;
+        border: 1px solid #cfd8dc;
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 14px;
+        box-sizing: border-box;
+        transition: border-color 0.2s;
+    }
+
+    .form-control:focus {
+        outline: none;
+        border-color: #0288d1;
+        box-shadow: 0 0 0 3px rgba(2, 136, 209, 0.1);
+    }
+
+    .btn-submit {
+        background-color: #0288d1;
+        color: white;
+        border: none;
+        padding: 12px 20px;
+        border-radius: 8px;
+        font-weight: 700;
+        cursor: pointer;
+        width: 100%;
+        transition: background-color 0.2s;
+    }
+
+    .btn-submit:hover {
+        background-color: #01579b;
+    }
+
+    /* 테이블 스타일 */
+    .custom-table {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+    }
+
+    .custom-table th {
+        background-color: #f8f9fa;
+        color: #546e7a;
+        font-weight: 700;
+        padding: 15px;
+        border-bottom: 2px solid #eceff1;
+        font-size: 13px;
+    }
+
+    .custom-table td {
+        padding: 15px;
+        border-bottom: 1px solid #f1f1f1;
+        font-size: 14px;
+        color: #37474f;
+    }
+
+    /* 상태 배지 */
+    .badge-status {
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        display: inline-block;
+        text-align: center;
+        min-width: 50px;
+    }
+
+    .status-pending { background-color: #fff3e0; color: #ef6c00; }
+    .status-progress { background-color: #e3f2fd; color: #1565c0; }
+    .status-completed { background-color: #e8f5e9; color: #2e7d32; }
+    /* ✨ (추가됨) 반려 상태 색상 추가 */
+    .status-rejected { background-color: #ffebee; color: #c62828; } 
+
+    /* 반응형 레이아웃 */
+    .hr-layout {
+        display: grid;
+        grid-template-columns: 1fr 2fr;
+        gap: 30px;
+    }
+
+    @media (max-width: 992px) {
+        .hr-layout {
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="hr-container">
+    {% if messages %}
+        {% for message in messages %}
+            <div style="background-color: #d1e7dd; color: #0f5132; padding: 15px; border-radius: 8px; margin-bottom: 25px; border: 1px solid #badbcc;">
+                <i class="fas fa-check-circle me-2"></i> {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="hr-layout">
+        <div class="hr-side">
+            <div class="hr-card">
+                <div class="card-header">
+                    <i class="fas fa-pen-nib" style="margin-right: 10px;"></i> 새 행정 요청 작성
+                </div>
+                <div class="card-body">
+                    <form method="POST">
+                        {% csrf_token %}
+                        <div class="form-group">
+                            <label>요청 분류</label>
+                            {{ form.category }}
+                        </div>
+                        <div class="form-group">
+                            <label>제목</label>
+                            {{ form.title }}
+                        </div>
+                        <div class="form-group">
+                            <label>상세 내용</label>
+                            {{ form.content }}
+                        </div>
+                        <button type="submit" class="btn-submit">
+                            <i class="fas fa-paper-plane"></i> 인사팀에 전송
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="hr-main">
+            <div class="hr-card">
+                <div class="card-header">
+                    <i class="fas fa-history" style="margin-right: 10px;"></i> 나의 요청 처리 현황
+                </div>
+                <div class="card-body p-0">
+                    <table class="custom-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 15%;">분류</th>
+                                <th style="width: 25%;">요청 제목</th>
+                                <th style="width: 15%;">요청일</th>
+                                <th style="width: 15%;">상태</th>
+                                <th style="width: 30%;">인사팀 피드백</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for req in my_requests %}
+                            <tr>
+                                <td><strong>{{ req.get_category_display }}</strong></td>
+                                <td style="font-weight: 500;">{{ req.title }}</td>
+                                <td>{{ req.created_at|date:"Y-m-d" }}</td>
+                                <td>
+                                    {% if req.status == 'PENDING' %}
+                                        <span class="badge-status status-pending">대기중</span>
+                                    {% elif req.status == 'IN_PROGRESS' %}
+                                        <span class="badge-status status-progress">처리중</span>
+                                    {% elif req.status == 'COMPLETED' %}
+                                        <span class="badge-status status-completed">완료</span>
+                                    {% elif req.status == 'REJECTED' %}
+                                        <span class="badge-status status-rejected">반려</span>
+                                    {% else %}
+                                        <span class="badge-status">{{ req.get_status_display }}</span>
+                                    {% endif %}
+                                </td>
+                                <td style="color: #78909c; font-size: 13px;">
+                                    {{ req.admin_feedback|default:"-" }}
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" style="text-align: center; padding: 50px; color: #90a4ae;">
+                                    <i class="fas fa-folder-open fa-3x" style="display: block; margin-bottom: 15px; opacity: 0.3;"></i>
+                                    아직 접수된 요청 내역이 없습니다.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

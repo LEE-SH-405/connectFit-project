@@ -1,0 +1,60 @@
+services:
+  # 1. 데이터베이스(PostgreSQL) 컨테이너 설정
+  db:
+    image: postgres:15-alpine # 해준 님의 가벼운 alpine 버전 채택
+    container_name: connectfit_db_container # 프로젝트 이름에 맞게 변경
+    volumes:
+      - postgres_data:/var/lib/postgresql/data # DB 데이터가 날아가지 않게 저장하는 창고
+    environment:
+      - POSTGRES_DB=connectfit_db         # 만들 DB 이름 (해준 님 설정 유지)
+      - POSTGRES_USER=connectfit_user     # DB 접속 아이디
+      - POSTGRES_PASSWORD=connectfit_pass # DB 접속 비밀번호
+    ports:
+      - "5432:5432"
+    healthcheck: # 팀원 추가: DB가 완전히 켜졌는지 핑을 때려보는 테스트
+      test: ["CMD-SHELL", "pg_isready -U connectfit_user -d connectfit_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. Redis 컨테이너 (팀원 추가: 실시간 메신저 통신을 위해 반드시 필요)
+  redis:
+    image: redis:7-alpine
+    container_name: connectfit_redis
+    ports:
+      - "6379:6379"
+
+  # 3. 웹 서버(장고) 컨테이너 설정
+  web:
+    build: . # 현재 폴더에 있는 Dockerfile을 읽어서 이미지를 구워라!
+    container_name: connectfit_web
+    command: >
+      sh -c "python manage.py migrate && 
+             python manage.py runserver 0.0.0.0:8000" # 팀원 추가: 컨테이너 켜질 때 DB 마이그레이션도 자동으로 실행
+    volumes:
+      - .:/app # 핵심! 내 컴퓨터의 코드를 컨테이너 안으로 실시간 동기화
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=1
+      # ★ 핵심: 앞서 settings.py의 env.db()가 읽을 수 있도록 DATABASE_URL 하나로 합침
+      - DATABASE_URL=postgres://connectfit_user:connectfit_pass@db:5432/connectfit_db
+      
+      # ✨ [해준 님 추가] entrypoint.sh의 nc(netcat) 대기 로직을 위해 명시적으로 분리된 변수
+      - DB_HOST=db
+      - DB_PORT=5432
+
+      - REDIS_URL=redis://redis:6379/1
+      - ALLOWED_HOSTS=localhost,127.0.0.1,web
+
+      # 🛡️ AWS 관련 설정은 실제 키를 넣기 전까지는 DEBUG=1 환경에서 
+      # settings.py의 조건문에 의해 무시되므로, 에러 방지를 위해 여기서는 제거합니다.
+
+    depends_on:
+      db:
+        condition: service_healthy # db가 '완전히' 준비된 후 web을 켜라는 고급 설정 (팀원)
+      redis:
+        condition: service_started
+
+volumes:
+  postgres_data:

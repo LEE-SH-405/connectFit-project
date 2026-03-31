@@ -1,0 +1,131 @@
+{% extends "base/base.html" %}
+
+{% block title %}신규 임직원 온보딩{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 보안팀 UI와 일치시키기 위한 정밀 스타일 */
+    .onboarding-card { border: none; border-radius: 12px; background: #ffffff; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+    .form-label { font-weight: 600; color: #455a64; font-size: 14px; margin-bottom: 8px; display: block; }
+    .form-control-custom { background-color: #f8f9fa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px 15px; font-size: 14px; transition: 0.3s; }
+    .form-control-custom:focus { background-color: #fff; border-color: #81d4fa; box-shadow: 0 0 0 3px rgba(129, 212, 250, 0.2); outline: none; }
+    .btn-submit-action { background-color: #01579b; color: white; border: none; padding: 12px 25px; border-radius: 8px; font-weight: 600; transition: 0.2s; }
+    .btn-submit-action:hover { background-color: #0277bd; transform: translateY(-1px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="p-4" style="max-width: 1000px; margin: 0 auto;">
+    <div class="mb-4">
+        <h3 class="fw-bold text-dark mb-1">
+            <i class="fas fa-user-plus me-2 text-primary"></i>신규 임직원 온보딩
+        </h3>
+        <p class="text-muted">사내 보안 원칙에 따른 신규 계정 생성 (시스템 권한은 보안팀에서 별도 부여)</p>
+    </div>
+
+    <div class="onboarding-card p-4 p-md-5">
+        <form id="onboardingForm">
+            {% csrf_token %}
+            
+            <input type="hidden" name="role" value="USER">
+            
+            <div class="row g-4">
+                <div class="col-md-6">
+                    <label class="form-label">사번 (Employee ID)</label>
+                    <input type="text" name="employee_id" class="form-control-custom w-100" placeholder="예: 2026-001" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">사용자 ID (Username)</label>
+                    <input type="text" name="username" class="form-control-custom w-100" placeholder="시스템 접속 계정명" required>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">이메일 주소</label>
+                    <input type="email" name="email" class="form-control-custom w-100" placeholder="corp@connectfit.com" required>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label">초기 비밀번호</label>
+                    <input type="password" name="password" class="form-control-custom w-100" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">소속 부서 (Department)</label>
+                    <input type="text" name="dept" class="form-control-custom w-100" placeholder="예: 개발팀, 재무기획팀" required>
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label">직급 (Position)</label>
+                    <input type="text" name="position" class="form-control-custom w-100" placeholder="예: 사원, 수석연구원" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">근무 지사 (Location)</label>
+                    <input type="text" name="location" class="form-control-custom w-100" placeholder="예: 서울본사, 도쿄지사" required>
+                </div>
+            </div>
+
+            <div class="mt-5 d-flex justify-content-between align-items-center border-top pt-4">
+                <button type="button" class="btn btn-link text-muted text-decoration-none" onclick="history.back()">
+                    <i class="fas fa-arrow-left me-2"></i>취소 및 돌아가기
+                </button>
+                <button type="submit" class="btn btn-submit-action shadow-sm">
+                    <i class="fas fa-save me-2"></i>사원 등록 요청
+                </button>
+            </div>
+        </form>
+
+        <div id="resultAlert" class="mt-4 d-none alert alert-dismissible fade show shadow-sm" role="alert"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById('onboardingForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const alertBox = document.getElementById('resultAlert');
+        const formData = new FormData(this);
+        const jsonData = Object.fromEntries(formData.entries());
+
+        // ✨ [핵심 조립 로직] 개별 필드의 값을 뽑아서 attributes라는 JSON 객체로 합칩니다.
+        jsonData.attributes = {
+            dept: jsonData.dept,
+            position: jsonData.position,
+            location: jsonData.location
+        };
+        
+        // 묶고 난 뒤 남은 불필요한 속성들은 백엔드로 가기 전에 지워줍니다.
+        delete jsonData.dept;
+        delete jsonData.position;
+        delete jsonData.location;
+
+        try {
+            const response = await fetch("{% url 'users:employee_onboarding' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': jsonData.csrfmiddlewaretoken
+                },
+                body: JSON.stringify(jsonData)
+            });
+
+            const result = await response.json();
+            if (response.ok) {
+                showAlert('success', `<i class="fas fa-check-circle me-2"></i>${result.message}`);
+                this.reset();
+            } else {
+                showAlert('danger', `등록 실패: ${JSON.stringify(result)}`);
+            }
+        } catch (error) {
+            showAlert('danger', '네트워크 통신 중 오류가 발생했습니다.');
+        }
+    });
+
+    function showAlert(type, message) {
+        const alertBox = document.getElementById('resultAlert');
+        alertBox.className = `alert mt-4 alert-${type} alert-dismissible fade show shadow-sm`;
+        alertBox.innerHTML = message;
+        alertBox.classList.remove('d-none');
+    }
+</script>
+{% endblock %}

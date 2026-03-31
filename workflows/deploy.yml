@@ -1,0 +1,69 @@
+name: ConnectFit CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+
+# [핵심 변경 사항 1] OIDC 인증을 위해 깃허브 토큰에 권한을 부여합니다.
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ap-northeast-2
+  ECS_CLUSTER: connectfit-cluster
+  DJANGO_ECR_REPOSITORY: connectfit-django
+  NGINX_ECR_REPOSITORY: connectfit-nginx
+  DJANGO_ECS_SERVICE: connectfit-django-service
+  NGINX_ECS_SERVICE: connectfit-nginx-service
+  # NLB 도메인 주소를 환경 변수로 설정
+  NLB_DOMAIN: ${{ secrets.NLB_DOMAIN }}
+
+jobs:
+  build-and-deploy:
+    name: Build and Deploy to ECS
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 1. Checkout Code
+      uses: actions/checkout@v4
+
+    # [핵심 변경 사항 2] Access/Secret Key 대신 Assume Role을 사용합니다.
+    - name: 2. Configure AWS Credentials via OIDC
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        role-to-assume: ${{ secrets.AWS_OIDC_ROLE_ARN }}
+        aws-region: ${{ env.AWS_REGION }}
+
+    - name: 3. Login to Amazon ECR
+      id: login-ecr
+      uses: aws-actions/amazon-ecr-login@v2
+
+    - name: 4. Delete existing images in ECR
+      run: |
+        aws ecr batch-delete-image --repository-name ${{ env.DJANGO_ECR_REPOSITORY }} --image-ids imageTag=latest || true
+        aws ecr batch-delete-image --repository-name ${{ env.NGINX_ECR_REPOSITORY }} --image-ids imageTag=latest || true
+
+    - name: 5. Build, tag, and push Django image to ECR
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+      run: |
+        # NLB 도메인을 빌드 인자로 전달하여 환경 변수로 사용할 수 있게 합니다.
+        docker build --build-arg NLB_DOMAIN=${{ env.NLB_DOMAIN }} -t $ECR_REGISTRY/${{ env.DJANGO_ECR_REPOSITORY }}:latest -f Dockerfile .
+        docker push $ECR_REGISTRY/${{ env.DJANGO_ECR_REPOSITORY }}:latest
+
+    - name: 6. Build, tag, and push Nginx image to ECR
+      env:
+        ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+      run: |
+        docker build --build-arg NLB_DOMAIN=${{ env.NLB_DOMAIN }} -t $ECR_REGISTRY/${{ env.NGINX_ECR_REPOSITORY }}:latest -f Dockerfile.nginx .
+        docker push $ECR_REGISTRY/${{ env.NGINX_ECR_REPOSITORY }}:latest
+
+    - name: 7. Rolling Update Django ECS Service
+      run: |
+        aws ecs update-service --cluster ${{ env.ECS_CLUSTER }} --service ${{ env.DJANGO_ECS_SERVICE }} --force-new-deployment
+
+    - name: 8. Rolling Update Nginx ECS Service
+      run: |
+        aws ecs update-service --cluster ${{ env.ECS_CLUSTER }} --service ${{ env.NGINX_ECS_SERVICE }} --force-new-deployment

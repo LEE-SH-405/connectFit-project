@@ -1,0 +1,136 @@
+{% extends 'base/base.html' %}
+
+{% block title %}ConnectFit - 조직도{% endblock %}
+
+{% block nav_organization %}active{% endblock %}
+
+{% block content %}
+<style>
+    .org-wrapper {
+        padding: 40px;
+        background-color: #f4f7f6;
+        min-height: calc(100vh - 60px);
+    }
+
+    .org-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        max-width: 1000px;
+        margin: 0 auto;
+    }
+
+    .page-title {
+        font-size: 24px;
+        font-weight: 700;
+        color: #202124;
+        margin-bottom: 25px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f1f1f1;
+    }
+
+    .custom-table th {
+        background-color: #f8f9fa;
+        color: #455a64;
+        font-weight: 700;
+        padding: 15px;
+        border-bottom: 2px solid #dee2e6;
+        white-space: nowrap;
+    }
+
+    .custom-table td {
+        padding: 15px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f1f1;
+        color: #546e7a;
+    }
+
+    .btn-message {
+        background-color: white;
+        color: #0d6efd;
+        border: 1px solid #0d6efd;
+        padding: 6px 12px;
+        border-radius: 5px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: 0.2s;
+    }
+    .btn-message:hover {
+        background-color: #0d6efd;
+        color: white;
+    }
+
+    .status-online {
+        color: #28a745;
+        font-size: 0.8rem;
+        animation: pulse 2s infinite; 
+    }
+    .status-offline {
+        color: #ced4da;
+        font-size: 0.8rem;
+    }
+    
+    @keyframes pulse {
+        0% { opacity: 1; }
+        50% { opacity: 0.6; }
+        100% { opacity: 1; }
+    }
+</style>
+
+<div class="org-wrapper">
+    <div class="org-card">
+        <div class="page-title">
+            <i class="fas fa-sitemap" style="color: #0d6efd;"></i> 조직도
+        </div>
+
+        <div class="table-responsive">
+            <table class="table custom-table text-center mb-0">
+                <thead>
+                    <tr>
+                        <th style="width: 15%;">상태</th>
+                        <th style="width: 30%;">이름 (아이디)</th>
+                        <th style="width: 30%;">이메일</th>
+                        <th style="width: 25%;">액션</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if users_with_status %}
+                        {% for item in users_with_status %}
+                        <tr>
+                            <td>
+                                {% if item.is_online %}
+                                    <span class="status-online" title="온라인 (최근 5분 이내 활동)"><i class="fas fa-circle"></i></span>
+                                {% else %}
+                                    <span class="status-offline" title="오프라인"><i class="fas fa-circle"></i></span>
+                                {% endif %}
+                            </td>
+                            
+                            <td class="fw-bold text-dark">{{ item.user.username }}</td>
+                            <td>{{ item.user.email|default:"등록된 이메일 없음" }}</td>
+                            <td>
+                                <a href="{% url 'messenger:send_message' %}?user={{ item.user.id }}" class="btn-message">
+                                    {% if item.user == request.user %}
+                                        <i class="fas fa-edit"></i> 내게 쓰기
+                                    {% else %}
+                                        <i class="far fa-envelope"></i> 쪽지 보내기
+                                    {% endif %}
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="4" class="py-5 text-muted">등록된 사용자가 없습니다.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

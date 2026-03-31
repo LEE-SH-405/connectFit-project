@@ -1,0 +1,160 @@
+{% extends "base/base.html" %}
+
+{% block title %}보안 감사 대시보드{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-container { padding: 30px; }
+    
+    /* 상단 컨트롤 패널 스타일 */
+    .control-panel { background: white; padding: 20px 25px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+    .panel-title { margin: 0; color: #333; font-size: 20px; font-weight: 700; }
+    .panel-subtitle { color: #64748b; font-size: 13px; margin-top: 5px; }
+    
+    /* 날짜 필터 및 추출 버튼 영역 */
+    .export-section { display: flex; align-items: center; gap: 10px; background: #f8fafc; padding: 10px 15px; border-radius: 8px; border: 1px solid #e2e8f0; }
+    .date-input { border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 10px; font-size: 13px; color: #475569; outline: none; }
+    .date-input:focus { border-color: #0288d1; }
+    
+    /* ✨ 추출 버튼 스타일 (기본/위험 분리) */
+    .btn-export { background: #0288d1; color: white; border: none; padding: 8px 16px; border-radius: 5px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.2s; display: flex; align-items: center; gap: 6px; }
+    .btn-export:hover { background: #01579b; }
+    .btn-export-danger { background: #dc2626; }
+    .btn-export-danger:hover { background: #b91c1c; }
+
+    /* 테이블 스타일 */
+    .log-table { width: 100%; border-collapse: collapse; background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 4px rgba(0,0,0,0.02); }
+    .log-table th { background: #e1f5fe; color: #01579b; padding: 14px; text-align: left; font-size: 14px; font-weight: 700; }
+    .log-table td { padding: 14px; border-bottom: 1px solid #f1f5f9; font-size: 13px; color: #334155; }
+    .level-critical { color: #dc2626; font-weight: 700; background: #fee2e2; padding: 2px 8px; border-radius: 4px; }
+    .level-warning { color: #d97706; font-weight: 700; background: #fef3c7; padding: 2px 8px; border-radius: 4px; }
+    .level-info { color: #0284c7; font-weight: 700; background: #e0f2fe; padding: 2px 8px; border-radius: 4px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="control-panel">
+        <div>
+            <h2 class="panel-title"><i class="fas fa-user-shield text-primary me-2"></i>보안 감사 대시보드</h2>
+            <p class="panel-subtitle">
+                현재 접속 IP: <strong>{{ request.META.REMOTE_ADDR }}</strong> | 
+                <span class="text-success"><i class="fas fa-check-circle"></i> 보안망 정상 가동 중</span>
+            </p>
+        </div>
+        
+        <div class="export-section">
+            <span style="font-size: 13px; font-weight: 600; color: #475569;">조회 기간</span>
+            <input type="date" id="start_date" class="date-input">
+            <span style="color: #94a3b8;">~</span>
+            <input type="date" id="end_date" class="date-input">
+            
+            <button class="btn-export" onclick="downloadSecureLog(true)">
+                <i class="fas fa-file-export"></i> 외부 제출 (마스킹)
+            </button>
+            <button class="btn-export btn-export-danger" onclick="downloadSecureLog(false)">
+                <i class="fas fa-search-location"></i> 내부 분석 (원본 IP)
+            </button>
+        </div>
+    </div>
+
+    <table class="log-table">
+        <thead>
+            <tr>
+                <th>시간</th>
+                <th>사용자</th>
+                <th>작업 내역 (Action)</th>
+                <th>위험도</th>
+                <th>IP 주소</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td>{{ log.created_at|date:"Y-m-d H:i" }}</td>
+                <td><strong>{% if log.user %}{{ log.user.username }}{% else %}시스템/익명{% endif %}</strong></td>
+                <td style="font-family: 'Consolas', monospace;">{{ log.action }}</td>
+                <td><span class="level-{{ log.level|lower }}">{{ log.level }}</span></td>
+                <td><code>{{ log.ip_address }}</code></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="text-align: center; padding: 60px; color: #94a3b8;">기록된 보안 로그가 없습니다.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // ✨ isMasked 파라미터를 받아 마스킹 여부를 결정합니다.
+    async function downloadSecureLog(isMasked) {
+        // 1. 화면에서 선택한 날짜 가져오기
+        const startDate = document.getElementById('start_date').value;
+        const endDate = document.getElementById('end_date').value;
+
+        // 2. 날짜 논리 검증
+        if (startDate && endDate && startDate > endDate) {
+            alert("시작일이 종료일보다 늦을 수 없습니다.");
+            return;
+        }
+
+        // 다운로드 모드에 따른 알림창 메시지 분기
+        const modeText = isMasked ? "외부 제출용(IP 마스킹)" : "내부 분석용(원본 IP)";
+        const msg = startDate || endDate 
+            ? `선택하신 기간(${startDate || '처음'} ~ ${endDate || '현재'})의 로그를 [${modeText}]으로 추출하시겠습니까?`
+            : `전체 보안 로그를 [${modeText}]으로 추출하시겠습니까?\n(데이터가 많을 수 있습니다)`;
+            
+        if (!confirm(msg)) return;
+
+        try {
+            // ✨ 3. 기기 식별 고유 ID 준비 (이전에 작성하신 로직 통합)
+            let deviceId = localStorage.getItem('X-Device-ID');
+            if (!deviceId) {
+                // crypto.randomUUID() 호환성을 위해 Math.random() 방식 혼용 방어
+                deviceId = 'DEV-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+                localStorage.setItem('X-Device-ID', deviceId);
+            }
+
+            // 4. 백엔드로 보낼 URL 및 파라미터 조립
+            const params = new URLSearchParams();
+            if (startDate) params.append('start_date', startDate);
+            if (endDate) params.append('end_date', endDate);
+            params.append('mask_ip', isMasked); // ✨ 핵심 스위치!
+
+            const fetchUrl = '{% url "security:download_logs" %}?' + params.toString();
+
+            // 5. 헤더에 기기 ID를 담아 API 호출
+            const response = await fetch(fetchUrl, {
+                method: 'GET',
+                headers: { 
+                    'Accept': 'text/csv',
+                    'X-Device-ID': deviceId
+                }
+            });
+
+            if (!response.ok) throw new Error(`추출 권한이 없거나 미승인 기기입니다. (Status: ${response.status})`);
+
+            // 6. 파일 다운로드 처리
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            
+            // 파일명에 마스킹 여부와 날짜 포함
+            const dateStr = new Date().toISOString().slice(0,10);
+            const fileType = isMasked ? "Masked" : "Raw";
+            a.download = `Audit_Report_${fileType}_${startDate || 'ALL'}_to_${endDate || dateStr}.csv`;
+            
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            a.remove();
+            
+            setTimeout(() => alert(`[${modeText}] 추출이 성공적으로 완료되었습니다.`), 100);
+        } catch (error) {
+            alert("오류 발생: " + error.message);
+        }
+    }
+</script>
+{% endblock %}

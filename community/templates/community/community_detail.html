@@ -1,0 +1,183 @@
+{% extends 'base/base.html' %}
+
+{% block title %}{{ post.title }}{% endblock %}
+{% block nav_board %}active{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 기존 스타일 보존 */
+    .detail-card { background: white; border-radius: 12px; padding: 40px; box-shadow: 0 4px 15px rgba(0,0,0,0.03); }
+    .detail-header { border-bottom: 2px solid #f1f3f4; padding-bottom: 20px; margin-bottom: 30px; }
+    .detail-title { font-size: 26px; font-weight: 700; margin-bottom: 15px; }
+    .detail-info { display: flex; gap: 20px; color: #5f6368; font-size: 14px; }
+    
+    .detail-content { 
+        min-height: 250px; 
+        font-size: 16px; 
+        line-height: 1.8; 
+        margin-bottom: 40px; 
+        color: #3c4043;
+    }
+    
+    .file-download-box {
+        margin-bottom: 40px;
+        padding: 15px 25px;
+        background-color: #f8f9fa;
+        border: 1px solid #e8eaed;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .file-meta { display: flex; align-items: center; gap: 12px; }
+    .file-meta i { font-size: 20px; color: #1a73e8; }
+    .btn-file {
+        color: #1a73e8;
+        font-weight: 700;
+        text-decoration: none;
+        padding: 8px 16px;
+        border: 1px solid #1a73e8;
+        border-radius: 6px;
+        font-size: 13px;
+        transition: 0.2s;
+    }
+    .btn-file:hover { background-color: #1a73e8; color: white; }
+
+    .detail-actions { display: flex; justify-content: space-between; padding-top: 25px; border-top: 1px solid #f1f3f4; }
+    .btn-delete { background-color: #fce8e6; color: #d93025; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-weight: 700; }
+
+    /* 이미지 미리보기 스타일 */
+    .image-preview-box {
+        margin-bottom: 20px;
+        text-align: center;
+        background-color: #f8f9fa;
+        padding: 20px;
+        border-radius: 8px;
+        border: 1px dashed #dadce0;
+    }
+    .image-preview-box img {
+        max-width: 100%;
+        max-height: 600px;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    /* 기존 댓글 섹션 스타일 보존 */
+    .comment-section { margin-top: 40px; border-top: 2px dashed #e0e0e0; padding-top: 30px; }
+    .comment-header { font-size: 18px; font-weight: 700; color: #202124; margin-bottom: 20px; }
+    .comment-list { list-style: none; padding: 0; margin: 0 0 30px 0; }
+    .comment-item { padding: 20px 0; border-bottom: 1px solid #f1f3f4; }
+    .comment-item:last-child { border-bottom: none; }
+    .comment-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; }
+    .comment-author { font-weight: 700; color: #3c4043; display: flex; align-items: center; gap: 6px; }
+    .comment-date { color: #9aa0a6; }
+    .comment-content { font-size: 14.5px; color: #455a64; line-height: 1.6; white-space: pre-wrap; }
+    
+    .comment-delete-btn { color: #d93025; background: none; border: none; font-size: 12px; font-weight: 700; cursor: pointer; margin-left: 10px; padding: 0; }
+    .comment-delete-btn:hover { text-decoration: underline; }
+    
+    .comment-form-container { display: flex; flex-direction: column; gap: 10px; background-color: #f8f9fa; padding: 20px; border-radius: 8px; border: 1px solid #e8eaed; }
+    .comment-textarea { width: 100%; padding: 15px; border: 1px solid #dadce0; border-radius: 8px; font-size: 14px; resize: vertical; min-height: 80px; box-sizing: border-box; }
+    .comment-textarea:focus { outline: none; border-color: #1a73e8; }
+    .btn-comment-submit { align-self: flex-end; background-color: #1a73e8; color: white; border: none; padding: 10px 25px; border-radius: 6px; font-weight: 700; cursor: pointer; transition: 0.2s; }
+    .btn-comment-submit:hover { background-color: #1557b0; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="content-body" style="padding: 40px;">
+    <div class="detail-card">
+        <div class="detail-header">
+            <div class="detail-title">
+                {% if post.category %}<span style="color:#1a73e8;">[{{ post.category.name }}]</span>{% endif %}
+                {{ post.title }}
+            </div>
+            <div class="detail-info">
+                <span><i class="fas fa-user-circle"></i> {{ post.author.username }}</span>
+                <span><i class="far fa-clock"></i> {{ post.created_at|date:"Y.m.d H:i" }}</span>
+                <span><i class="far fa-eye"></i> 조회수 {{ post.views }}</span>
+            </div>
+        </div>
+
+        <div class="detail-content">
+            {{ post.content|safe }}
+        </div>
+
+        {% if post.file_upload %}
+        {% with file_url=post.file_upload.url|lower %}
+            {% if ".jpg" in file_url or ".jpeg" in file_url or ".png" in file_url or ".gif" in file_url or ".webp" in file_url %}
+            <div class="image-preview-box">
+                <img src="{% url 'community:secure_download' post.id %}" alt="첨부 이미지 미리보기">
+            </div>
+            {% endif %}
+        {% endwith %}
+
+        <div class="file-download-box">
+            <div class="file-meta">
+                <i class="fas fa-paperclip"></i>
+                <div>
+                    <span style="font-size: 14px; font-weight: 500; color: #3c4043;">첨부파일: {{ post.file_upload.name|cut:"community/files/" }}</span>
+                </div>
+            </div>
+            <a href="{% url 'community:secure_download' post.id %}" class="btn-file" download>
+                <i class="fas fa-download"></i> 안전하게 다운로드
+            </a>
+        </div>
+        {% endif %}
+
+        <div class="detail-actions">
+            <a href="{% url 'community:community_main' %}" style="padding: 10px 25px; border: 1px solid #dadce0; border-radius: 6px; text-decoration: none; color: #5f6368; font-weight: 500;">목록으로</a>
+            
+            {% if post.author == user %}
+            <div style="display: flex; gap: 10px;">
+                <a href="{% url 'community:community_edit' post.id %}" style="padding: 10px 20px; background: #e8eaed; border-radius: 6px; text-decoration: none; color: #3c4043; font-weight: 500;">수정</a>
+                <form action="{% url 'community:community_delete' post.id %}" method="POST" onsubmit="return confirm('삭제하시겠습니까?');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-delete">삭제</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="comment-section">
+            <div class="comment-header">
+                <i class="fas fa-comments" style="color: #1a73e8;"></i> 댓글 
+                <span style="color: #d93025; margin-left: 5px;">{{ post.comments.count }}</span>
+            </div>
+            
+            <ul class="comment-list">
+                {% for comment in post.comments.all %}
+                <li class="comment-item">
+                    <div class="comment-meta">
+                        <div class="comment-author">
+                            <i class="fas fa-user-circle" style="color: #9aa0a6; font-size: 16px;"></i> 
+                            {{ comment.author.username }}
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <span class="comment-date">{{ comment.created_at|date:"Y.m.d H:i" }}</span>
+                            {% if user == comment.author %}
+                            <form action="{% url 'community:comment_delete' comment.id %}" method="POST" style="display: inline;" onsubmit="return confirm('댓글을 삭제하시겠습니까?');">
+                                {% csrf_token %}
+                                <button type="submit" class="comment-delete-btn">삭제</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="comment-content">{{ comment.content }}</div>
+                </li>
+                {% empty %}
+                <li style="text-align: center; color: #9aa0a6; padding: 30px 0; font-size: 14px; background-color: #f8f9fa; border-radius: 8px;">
+                    아직 작성된 댓글이 없습니다. 첫 번째 댓글을 남겨보세요!
+                </li>
+                {% endfor %}
+            </ul>
+
+            <form action="{% url 'community:comment_create' post.id %}" method="POST" class="comment-form-container">
+                {% csrf_token %}
+                <textarea name="content" class="comment-textarea" placeholder="타인을 존중하는 바른 말을 사용해주세요." required></textarea>
+                <button type="submit" class="btn-comment-submit">댓글 등록</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

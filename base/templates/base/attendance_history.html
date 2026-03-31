@@ -1,0 +1,104 @@
+{% extends "base/base.html" %}
+
+{% block title %}내 근태 기록{% endblock %}
+
+{% block content %}
+<div style="padding: 30px;">
+    
+    <div style="display: flex; justify-content: center; align-items: center; margin-bottom: 30px;">
+        <a href="?year={{ prev_year }}&month={{ prev_month }}" style="font-size: 20px; color: #0277bd; padding: 10px 20px; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);"><i class="fas fa-chevron-left"></i></a>
+        
+        <h2 style="color: #37474f; margin: 0 30px; font-weight: 700; min-width: 150px; text-align: center;">
+            {{ current_year }}년 {{ current_month }}월
+        </h2>
+        
+        <a href="?year={{ next_year }}&month={{ next_month }}" style="font-size: 20px; color: #0277bd; padding: 10px 20px; background: white; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05);"><i class="fas fa-chevron-right"></i></a>
+    </div>
+
+    <div style="display: flex; gap: 15px; margin-bottom: 15px;">
+        <div style="flex: 1; background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-left: 5px solid #4caf50;">
+            <div style="font-size: 13px; color: #78909c; font-weight: bold; margin-bottom: 5px;">정상 출근</div>
+            <div style="font-size: 28px; font-weight: 800; color: #37474f;">{{ stats.normal }}<span style="font-size: 14px; font-weight: normal;"> 회</span></div>
+        </div>
+        <div style="flex: 1; background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-left: 5px solid #ff9800;">
+            <div style="font-size: 13px; color: #78909c; font-weight: bold; margin-bottom: 5px;">지각</div>
+            <div style="font-size: 28px; font-weight: 800; color: #37474f;">{{ stats.late }}<span style="font-size: 14px; font-weight: normal;"> 회</span></div>
+        </div>
+        <div style="flex: 1; background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-left: 5px solid #ffeb3b;">
+            <div style="font-size: 13px; color: #78909c; font-weight: bold; margin-bottom: 5px;">조퇴</div>
+            <div style="font-size: 28px; font-weight: 800; color: #37474f;">{{ stats.early }}<span style="font-size: 14px; font-weight: normal;"> 회</span></div>
+        </div>
+    </div>
+
+    <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+        <div style="flex: 1; background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-left: 5px solid #9c27b0;">
+            <div style="font-size: 13px; color: #78909c; font-weight: bold; margin-bottom: 5px;">병가</div>
+            <div style="font-size: 28px; font-weight: 800; color: #37474f;">{{ stats.sick }}<span style="font-size: 14px; font-weight: normal;"> 회</span></div>
+        </div>
+        
+        <div style="flex: 1; background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-left: 5px solid #00bcd4;">
+            <div style="font-size: 13px; color: #78909c; font-weight: bold; margin-bottom: 5px;">연차</div>
+            <div style="font-size: 28px; font-weight: 800; color: #37474f;">{{ stats.annual }}<span style="font-size: 14px; font-weight: normal;"> 일</span></div>
+        </div>
+
+        <div style="flex: 1; background: white; border-radius: 12px; padding: 20px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); border-left: 5px solid #f44336;">
+            <div style="font-size: 13px; color: #78909c; font-weight: bold; margin-bottom: 5px;">결근</div>
+            <div style="font-size: 28px; font-weight: 800; color: #37474f;">{{ stats.absent }}<span style="font-size: 14px; font-weight: normal;"> 회</span></div>
+        </div>
+    </div>
+    
+    <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+        <table style="width: 100%; border-collapse: collapse; text-align: center;">
+            <thead>
+                <tr style="border-bottom: 2px solid #eee; color: #78909c;">
+                    <th style="padding: 15px;">근무 일자</th>
+                    <th style="padding: 15px;">출근 시간</th>
+                    <th style="padding: 15px;">퇴근 시간</th>
+                    <th style="padding: 15px;">상태</th>
+                    <th style="padding: 15px;">비고</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for log in my_history %}
+                <tr style="border-bottom: 1px solid #f1f1f1;">
+                    <td style="padding: 15px; color: #455a64; font-weight: 500;">{{ log.date|date:"Y-m-d (D)" }}</td>
+                    
+                    <td style="padding: 15px; color: #0277bd; font-weight: bold;">
+                        {{ log.check_in|date:"H:i:s"|default:"-" }}
+                    </td>
+                    
+                    <td style="padding: 15px; color: #ff8f00; font-weight: bold;">
+                        {{ log.check_out|date:"H:i:s"|default:"-" }}
+                    </td>
+                    
+                    <td style="padding: 15px;">
+                        {% if log.status == 'NORMAL' %}
+                            <span style="background-color: #4caf50; color: white; padding: 5px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">정상</span>
+                        {% elif log.status == 'LATE' %}
+                            <span style="background-color: #ff9800; color: white; padding: 5px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">지각</span>
+                        {% elif log.status == 'EARLY' %}
+                            <span style="background-color: #ffeb3b; color: #333; padding: 5px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">조퇴</span>
+                        {% elif log.status == 'SICK' %}
+                            <span style="background-color: #9c27b0; color: white; padding: 5px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">병가</span>
+                        {% elif log.status == 'ANNUAL' %}
+                            <span style="background-color: #00bcd4; color: white; padding: 5px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">연차</span>
+                        {% else %}
+                            <span style="background-color: #f44336; color: white; padding: 5px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">결근</span>
+                        {% endif %}
+                    </td>
+                    
+                    <td style="padding: 15px; color: #90a4ae; font-size: 13px;">{{ log.note|default:"-" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="5" style="padding: 40px; color: #90a4ae; font-size: 15px;">
+                        <i class="fas fa-folder-open" style="font-size: 24px; display: block; margin-bottom: 10px;"></i>
+                        해당 월의 근태 기록이 없습니다.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

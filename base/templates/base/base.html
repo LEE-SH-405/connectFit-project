@@ -1,0 +1,326 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConnectFit - {% block title %}Smart Security{% endblock %}</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <style>
+        /* --- 기본 레이아웃 스타일 --- */
+        body { margin: 0; font-family: 'Noto Sans KR', sans-serif; background-color: #f8f9fa; display: flex; height: 100vh; overflow: hidden; }
+        a { text-decoration: none; color: inherit; }
+
+        /* 사이드바 디자인 */
+        .sidebar { width: 260px; background-color: #b3e5fc; display: flex; flex-direction: column; border-right: 1px solid #81d4fa; z-index: 10; }
+        .profile-section { padding: 30px 20px; text-align: center; background-color: white; border-bottom: 1px solid #e0e0e0; margin: 15px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .profile-avatar { width: 60px; height: 60px; background-color: #78909c; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; margin: 0 auto 15px; }
+        .profile-name { font-weight: 700; font-size: 15px; color: #333; margin-bottom: 5px; }
+        .badge { padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; color: white; margin: 0 2px; }
+        .badge-online { background-color: #2e7d32; }
+        .badge-offline { background-color: #90a4ae; }
+        .btn-auth { display: block; width: 100%; padding: 8px; border-radius: 5px; font-size: 13px; font-weight: 500; transition: 0.2s; box-sizing: border-box; margin-top: 15px; border: 1px solid; }
+        .btn-logout { border-color: #ff9800; color: #f57c00; }
+        .btn-login { border-color: #0277bd; color: #0277bd; }
+
+        /* 버튼 호버 효과 추가 */
+        .btn-check-in:hover { background-color: #01579b !important; }
+        .btn-check-out:hover { background-color: #e65100 !important; }
+
+        /* 메뉴 항목 */
+        .nav-menu { padding: 10px 0; flex-grow: 1; overflow-y: auto; display: flex; flex-direction: column; }
+        .nav-item { display: flex; align-items: center; padding: 12px 25px; color: #455a64; font-size: 15px; font-weight: 500; transition: 0.2s; position: relative; cursor: pointer; border: none; background: none; width: 100%; text-align: left; }
+        .nav-item i { width: 25px; font-size: 18px; color: #78909c; }
+        .nav-item:hover, .nav-item.active { background-color: #81d4fa; color: #01579b; }
+        .nav-item.active i { color: #01579b; }
+
+        /* 서브 메뉴 스타일 */
+        .sub-menu { background-color: rgba(255, 255, 255, 0.2); display: none; overflow: hidden; transition: 0.3s; }
+        .sub-menu.show { display: block; }
+        
+        .sub-nav-item { display: flex; align-items: center; padding: 10px 25px 10px 55px; color: #546e7a; font-size: 13.5px; font-weight: 500; transition: 0.2s; }
+        .sub-nav-item:hover, .sub-nav-item.active { background-color: #81d4fa; color: #01579b; }
+        .sub-nav-item i { font-size: 12px; margin-right: 10px; width: 15px; }
+
+        .menu-divider { border-top: 1px solid #81d4fa; margin: 10px 20px; }
+        .menu-title { font-size: 12px; color: #546e7a; margin: 10px 25px 5px; font-weight: bold; }
+
+        .msg-badge { background-color: #dc3545; color: white; font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 10px; margin-left: auto; }
+
+        /* 메인 콘텐츠 영역 */
+        .main-content { flex-grow: 1; display: flex; flex-direction: column; overflow-y: auto; background-color: #f4f7f6; }
+        .top-header { background-color: white; height: 60px; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .header-logo { font-size: 18px; font-weight: 700; color: #333; }
+
+        /* 알림 메시지 팝업 스타일 */
+        .messages { position: fixed; top: 20px; right: 20px; z-index: 1000; list-style: none; padding: 0; margin: 0; }
+        .messages li { padding: 15px 20px; margin-bottom: 10px; border-radius: 5px; color: white; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.1); animation: slideIn 0.5s ease-out; }
+        .messages .success { background-color: #4caf50; }
+        .messages .warning { background-color: #ff9800; }
+        .messages .error { background-color: #f44336; }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        {% block extra_css %}{% endblock %}
+    </style>
+</head>
+<body>
+
+    {% if messages %}
+    <ul class="messages">
+        {% for message in messages %}
+        <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+
+    <div class="sidebar">
+        <div class="profile-section">
+            <div class="profile-avatar"><i class="fas fa-user"></i></div>
+            <div class="profile-name">
+                {% if user.is_authenticated %}{{ user.username }}{% else %}방문자{% endif %}
+            </div>
+            <div class="profile-badges" style="display:flex; justify-content:center; gap:5px;">
+                {% if user.is_authenticated %}
+                    <span class="badge badge-online">Online</span>
+                    <span class="badge" style="background-color: #0277bd;">{{ user.get_role_display }}</span>
+                {% else %}
+                    <span class="badge badge-offline">Offline</span>
+                {% endif %}
+            </div>
+            
+            {# ========================================================== #}
+            {# ✨ 사이드바 전용 실시간 출퇴근 위젯 #}
+            {# ========================================================== #}
+            {% if user.is_authenticated %}
+            <div class="attendance-widget" style="margin-top: 15px; padding: 10px; background-color: #e1f5fe; border-radius: 8px; border: 1px solid #b3e5fc;">
+                <div id="sidebar-clock" style="font-size: 16px; font-weight: 700; color: #01579b; margin-bottom: 10px; letter-spacing: 1px;">
+                    00:00:00
+                </div>
+                <div style="display: flex; gap: 5px;">
+                    <form action="{% url 'base:check_in' %}" method="POST" style="flex: 1; margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-auth btn-check-in" style="margin-top: 0; background-color: #0288d1; color: white; border: none; padding: 8px 0; font-size: 12px; cursor: pointer;">
+                            <i class="fas fa-sign-in-alt"></i> 출근
+                        </button>
+                    </form>
+                    <form action="{% url 'base:check_out' %}" method="POST" style="flex: 1; margin: 0;">
+                        {% csrf_token %}
+                        <button type="submit" class="btn-auth btn-check-out" style="margin-top: 0; background-color: #ff8f00; color: white; border: none; padding: 8px 0; font-size: 12px; cursor: pointer;">
+                            <i class="fas fa-sign-out-alt"></i> 퇴근
+                        </button>
+                    </form>
+                </div>
+                
+                <a href="{% url 'base:attendance_history' %}" style="display: block; margin-top: 10px; font-size: 11px; color: #0277bd; font-weight: bold; text-decoration: underline;">
+                    <i class="fas fa-list"></i> 내 근태 기록 보기
+                </a>
+            </div>
+            {% endif %}
+            {# ========================================================== #}
+
+            {% if user.is_authenticated %}
+                <a href="{% url 'base:logout' %}" class="btn-auth btn-logout">로그아웃</a>
+            {% else %}
+                <a href="{% url 'base:login' %}" class="btn-auth btn-login">로그인</a>
+            {% endif %}
+        </div>
+
+        <div class="nav-menu">
+            <div style="flex-grow: 1;">
+                
+                <a href="{% url 'base:main' %}" class="nav-item {% block nav_dashboard %}{% endblock %}">
+                    <i class="fas fa-th-large"></i> 대시보드
+                </a>
+                
+                <a href="{% url 'reservation:calendar' %}" class="nav-item {% block nav_calendar %}{% endblock %}">
+                    <i class="fas fa-calendar-alt"></i> 예약/달력
+                </a>
+                
+                <a href="{% url 'messenger:inbox' %}" class="nav-item {% block nav_message %}{% endblock %}">
+                    <i class="fas fa-envelope"></i> 쪽지함
+                    {% if unread_message_count > 0 %}
+                        <span class="msg-badge">{{ unread_message_count }}</span>
+                    {% endif %}
+                </a>
+                
+                <a href="{% url 'base:organization' %}" class="nav-item {% block nav_organization %}{% endblock %}">
+                    <i class="fas fa-sitemap"></i> 조직도
+                </a>
+                
+                {# ========================================================== #}
+                {# ✨ 행정 요청 링크들을 진짜 base 앱 주소로 연결했습니다 #}
+                {# ========================================================== #}
+                <div class="nav-item" id="requestMenuParent">
+                    <i class="fas fa-exchange-alt"></i> 인사팀 행정 요청
+                    <i class="fas fa-chevron-down" style="margin-left: auto; font-size: 12px; color: #90a4ae;"></i>
+                </div>
+                <div class="sub-menu" id="requestSubMenu">
+                    <a href="{% url 'base:hr_request_list' %}" class="sub-nav-item {% block nav_request_create %}{% endblock %}">
+                        <i class="fas fa-pen-nib"></i> 내 행정 요청 작성
+                    </a>
+                    
+                    {% if user.role == 'HR' or user.role == 'SUPER' or user.is_superuser %}
+                    <a href="{% url 'base:admin_request_manage' %}" class="sub-nav-item {% block nav_admin_request %}{% endblock %}">
+                        <i class="fas fa-clipboard-check"></i> [관리자] 전 직원 요청 관리
+                    </a>
+                    {% endif %}
+                </div>
+                {# ========================================================== #}
+
+                <div class="menu-divider"></div>
+                <div class="menu-title">게시판</div>
+                <a href="{% url 'community:community_main' %}" class="nav-item {% block nav_board %}{% endblock %}">
+                    <i class="fas fa-list-ul"></i> 전체 글 보기
+                </a>
+                
+                {# ========================================================== #}
+                {# 통합 관리자 전용 섹션 (인사팀, 감사팀, 총괄 관리자 전용) #}
+                {# ========================================================== #}
+                {% if user.is_authenticated %}
+                    {% if user.role == 'HR' or user.role == 'AUDIT' or user.role == 'SUPER' or user.is_superuser %}
+                        <div class="menu-divider"></div>
+                        <div class="menu-title">통합 관리자 전용</div>
+                        
+                        <a href="{% url 'management:hr_audit_dashboard' %}" class="nav-item {% block nav_hr_audit %}{% endblock %}">
+                            <i class="fas fa-chart-pie"></i> 통합 관리 대시보드
+                        </a>
+                        {# ✨ (새로 추가됨) 감사팀 관제탑 메뉴: 감사팀과 총괄 관리자만 보임 #}
+                        {% if user.role == 'SECURITY' or user.role == 'AUDIT' or user.role == 'SUPER' or user.is_superuser %}
+                            <a href="{% url 'audit:dashboard' %}" class="nav-item {% block nav_audit_dashboard %}{% endblock %}">
+                                <i class="fas fa-eye"></i>  글 데이터베이스 조회
+                            </a>
+                        {% endif %}
+                        {% if user.role == 'HR' or user.role == 'SUPER' or user.is_superuser %}
+                            <a href="{% url 'users:employee_onboarding' %}" class="nav-item {% block nav_onboarding %}{% endblock %}">
+                                <i class="fas fa-user-plus"></i> 신규 사원 등록
+                            </a>
+                            <a href="{% url 'base:admin_attendance_manage' %}" class="nav-item {% block nav_admin_attendance %}{% endblock %}">
+                                <i class="fas fa-users-cog"></i> 전 직원 근태 관리
+                            </a>
+                        {% endif %}
+                    {% endif %}
+                {% endif %}
+
+                {# ========================================================== #}
+                {# 보안 관리 섹션 (보안팀, 총괄 관리자 전용) #}
+                {# ========================================================== #}
+                {% if user.is_authenticated %}
+                    {% if user.role == 'SECURITY' or user.role == 'SUPER' or user.is_superuser %}
+                        <div class="menu-divider"></div>
+                        <div class="menu-title">보안 관리</div>
+                        <a href="{% url 'security:download_page' %}" class="nav-item {% block nav_security_log %}{% endblock %}">
+                            <i class="fas fa-shield-alt"></i> 보안 로그 확인
+                        </a>
+                        <a href="{% url 'security:approvals' %}" class="nav-item {% block nav_security_approvals %}{% endblock %}">
+                            <i class="fas fa-shield-alt"></i> 보안 승인
+                        </a>
+                        <a href="{% url 'security:role_management' %}" class="nav-item {% block nav_security_roles %}{% endblock %}">
+                            <i class="fas fa-id-badge"></i> 계정 권한 설정
+                        </a>
+                    {% endif %}
+                {% endif %}
+            </div>
+
+            <div class="online-widget" style="margin: 20px 15px;">
+                <div style="background-color: #2e7d32; color: white; padding: 10px 15px; border-radius: 8px 8px 0 0; font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; align-items: center;">
+                    <span><i class="fas fa-circle" style="color: #ffeb3b; font-size: 10px; margin-right: 6px;"></i>접속중</span>
+                    <span style="background-color: white; color: #2e7d32; border-radius: 12px; padding: 2px 10px; font-size: 11px; font-weight: 800;">{{ online_count }}명</span>
+                </div>
+                <div style="background-color: white; border: 1px solid #e0e0e0; border-top: none; border-radius: 0 0 8px 8px; padding: 10px; max-height: 150px; overflow-y: auto;">
+                    {% if online_users %}
+                        {% for online_user in online_users %}
+                        <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 5px;">
+                            <div style="display: flex; align-items: center; gap: 8px; color: #455a64; font-size: 13px; font-weight: 600;">
+                                <i class="fas fa-user-circle" style="font-size: 16px; color: #90a4ae;"></i>
+                                <span>{{ online_user.username }}</span>
+                            </div>
+                            <i class="fas fa-circle" style="color: #4caf50; font-size: 10px;"></i>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div style="text-align: center; color: #90a4ae; font-size: 12px; padding: 10px 0;">현재 접속자가 없습니다.</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-header">
+            <div class="header-logo">ConnectFit</div>
+            
+            {# ========================================================== #}
+            {# ✨ (수정됨) 알림(Notification) 배지를 띄우는 종 모양 아이콘 #}
+            {# ========================================================== #}
+            <div class="header-icons" style="position: relative; display: inline-block;">
+                <i class="fas fa-bell" style="font-size: 20px; color: #78909c; cursor: pointer;"></i>
+                
+                {% if unread_notifications_count and unread_notifications_count > 0 %}
+                <span style="position: absolute; top: -5px; right: -8px; background-color: #f44336; color: white; border-radius: 50%; padding: 2px 6px; font-size: 10px; font-weight: bold; line-height: 1;">
+                    {{ unread_notifications_count }}
+                </span>
+                {% endif %}
+            </div>
+            {# ========================================================== #}
+            
+        </div>
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const parentMenu = document.getElementById('requestMenuParent');
+            const subMenu = document.getElementById('requestSubMenu');
+            const chevron = parentMenu.querySelector('.fa-chevron-down');
+
+            parentMenu.addEventListener('click', function() {
+                const isShow = subMenu.classList.toggle('show');
+                if (isShow) {
+                    chevron.style.transform = 'rotate(180deg)';
+                    parentMenu.classList.add('active');
+                } else {
+                    chevron.style.transform = 'rotate(0deg)';
+                    parentMenu.classList.remove('active');
+                }
+                chevron.style.transition = '0.3s';
+            });
+
+            // 주소에 hr-request나 admin-hr-request가 포함되어 있으면 메뉴 열어두기
+            if (window.location.href.includes('hr-request')) {
+                subMenu.classList.add('show');
+                chevron.style.transform = 'rotate(180deg)';
+                parentMenu.classList.add('active');
+            }
+
+            // 사이드바 실시간 시계 스크립트
+            function updateSidebarClock() {
+                const clockElement = document.getElementById('sidebar-clock');
+                if (clockElement) {
+                    const now = new Date();
+                    const hours = String(now.getHours()).padStart(2, '0');
+                    const minutes = String(now.getMinutes()).padStart(2, '0');
+                    const seconds = String(now.getSeconds()).padStart(2, '0');
+                    clockElement.textContent = `${hours}:${minutes}:${seconds}`;
+                }
+            }
+            setInterval(updateSidebarClock, 1000);
+            updateSidebarClock();
+            
+            // 알림 메시지 팝업 자동 숨김 처리
+            setTimeout(function() {
+                const messages = document.querySelector('.messages');
+                if (messages) {
+                    messages.style.opacity = '0';
+                    setTimeout(() => messages.remove(), 500);
+                }
+            }, 3000);
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,68 @@
+{% extends 'base/base.html' %}
+
+{% block title %}ConnectFit - 글쓰기{% endblock %}
+
+{% block extra_css %}
+<style>
+    /* 에디터 높이 조절 */
+    .ck-editor__editable {
+        min-height: 400px;
+        background-color: white !important;
+    }
+    .post-form-container { padding: 30px; max-width: 900px; margin: 0 auto; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="post-form-container">
+    <h2 style="color: #01579b; margin-bottom: 25px;"><i class="fas fa-edit"></i> 게시글 작성</h2>
+    
+    <form method="POST" enctype="multipart/form-data">
+        {% csrf_token %}
+        
+        <div style="margin-bottom: 20px;">
+            <input type="text" name="title" placeholder="제목을 입력하세요" 
+                   style="width: 100%; padding: 15px; border: 1px solid #ddd; border-radius: 8px; font-size: 18px; font-weight: 700;">
+        </div>
+
+        <div style="margin-bottom: 20px;">
+            <textarea name="content" id="editor"></textarea>
+        </div>
+
+        <div style="margin-bottom: 30px; padding: 20px; background: #f8f9fa; border-radius: 8px; border: 2px dashed #b3e5fc;">
+            <label style="display: block; font-weight: 700; color: #455a64; margin-bottom: 10px;">
+                <i class="fas fa-paperclip"></i> 첨부 파일 업로드
+            </label>
+            <input type="file" name="file_upload" style="width: 100%;">
+            <p style="font-size: 12px; color: #90a4ae; margin-top: 5px;">문서, 이미지 등 파일을 자유롭게 첨부하세요.</p>
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <button type="submit" class="btn-submit" style="flex: 2; background: #0288d1; color: white; border: none; padding: 15px; border-radius: 8px; font-weight: 700; cursor: pointer;">
+                작성 완료
+            </button>
+            <a href="{% url 'community:community_main' %}" style="flex: 1; text-align: center; background: #eceff1; color: #455a64; padding: 15px; border-radius: 8px; font-weight: 700;">
+                취소
+            </a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.ckeditor.com/ckeditor5/34.0.0/classic/ckeditor.js"></script>
+<script>
+    ClassicEditor
+        .create(document.querySelector('#editor'), {
+            placeholder: '여기에 내용을 입력하세요...',
+            toolbar: ['heading', '|', 'bold', 'italic', 'link', 'bulletedList', 'numberedList', 'blockQuote', 'insertTable', 'undo', 'redo'],
+            language: 'ko'
+        })
+        .then(editor => {
+            console.log('에디터 준비 완료!');
+        })
+        .catch(error => {
+            console.error(error);
+        });
+</script>
+{% endblock %}

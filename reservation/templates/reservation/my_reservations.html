@@ -1,0 +1,197 @@
+{% extends "base/base.html" %}
+
+{% block title %}내 예약 내역{% endblock %}
+
+{% block content %}
+<style>
+    /* 페이지 전체 컨테이너 */
+    .my-res-wrapper {
+        padding: 40px;
+        background-color: #f4f7f6;
+        min-height: calc(100vh - 60px);
+    }
+
+    .my-res-card {
+        background: #fff;
+        border-radius: 10px;
+        padding: 30px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        max-width: 1100px;
+        margin: 0 auto;
+    }
+
+    .page-title {
+        font-weight: 700;
+        color: #333;
+        margin-bottom: 25px;
+        padding-bottom: 15px;
+        border-bottom: 2px solid #f1f1f1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+
+    /* 테이블 가시성 확보 */
+    .custom-table th {
+        background-color: #f8f9fa;
+        color: #455a64;
+        font-weight: 700;
+        padding: 15px;
+        border-bottom: 2px solid #dee2e6;
+        white-space: nowrap;
+    }
+
+    .custom-table td {
+        padding: 20px 15px;
+        vertical-align: middle;
+        border-bottom: 1px solid #f1f1f1;
+        color: #546e7a;
+    }
+
+    /* 상태 뱃지 */
+    .status-badge {
+        padding: 6px 12px;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: bold;
+        white-space: nowrap;
+        display: inline-block;
+    }
+    .badge-pending { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+    .badge-approved { background-color: #d1e7dd; color: #0f5132; border: 1px solid #badbcc; }
+    .badge-rejected { background-color: #f8d7da; color: #842029; border: 1px solid #f5c2c7; }
+
+    /* ✨ 버튼 디자인 수정: 겹침 방지를 위해 가로 길이를 통일하고 간격을 조정했습니다. */
+    .btn-action-container {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .btn-edit-res, .btn-cancel-res {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 85px; /* 버튼 가로 길이 고정 */
+        height: 32px;
+        border-radius: 5px;
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        transition: 0.2s;
+        cursor: pointer;
+    }
+
+    .btn-edit-res {
+        background-color: white;
+        color: #0d6efd;
+        border: 1px solid #0d6efd;
+    }
+    .btn-edit-res:hover {
+        background-color: #0d6efd;
+        color: white;
+    }
+
+    .btn-cancel-res {
+        background-color: white;
+        color: #dc3545;
+        border: 1px solid #dc3545;
+    }
+    .btn-cancel-res:hover {
+        background-color: #dc3545;
+        color: white;
+    }
+</style>
+
+<div class="my-res-wrapper">
+    
+    {% if messages %}
+    <div style="max-width: 1100px; margin: 0 auto 20px;">
+        {% for message in messages %}
+            <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}success{% endif %} alert-dismissible fade show shadow-sm" role="alert">
+                <i class="fas fa-info-circle" style="margin-right: 8px;"></i> {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="my-res-card">
+        <div class="page-title">
+            <h3 style="margin: 0; font-weight: 700; color: #2c3e50;">
+                <i class="fas fa-list-alt" style="color: #0277bd; margin-right: 10px;"></i>내 예약 내역
+            </h3>
+            <a href="{% url 'reservation:calendar' %}" class="btn btn-outline-primary" style="font-weight: 600;">
+                <i class="fas fa-calendar-alt" style="margin-right: 5px;"></i>달력 보기
+            </a>
+        </div>
+
+        {% if reservations %}
+            <div class="table-responsive">
+                <table class="table custom-table text-center">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%;">예약 날짜</th>
+                            <th style="width: 15%;">시간</th>
+                            <th style="width: 20%;">시설명</th>
+                            <th style="width: 20%;">사용 목적</th>
+                            <th style="width: 10%;">상태</th>
+                            <th style="width: 15%;">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for res in reservations %}
+                        <tr>
+                            <td class="fw-bold" style="color: #333;">{{ res.date|date:"Y년 m월 d일" }}</td>
+                            <td style="font-weight: 500;">{{ res.start_time|time:"H:i" }} ~ {{ res.end_time|time:"H:i" }}</td>
+                            <td class="fw-bold" style="color: #0277bd;">{{ res.facility.name }}</td>
+                            <td class="text-start">{{ res.reason }}</td>
+                            <td>
+                                {% if res.status == 'APPROVED' %}
+                                    <span class="status-badge badge-approved">승인 완료</span>
+                                {% elif res.status == 'REJECTED' %}
+                                    <span class="status-badge badge-rejected">거절됨</span>
+                                {% else %}
+                                    <span class="status-badge badge-pending">승인 대기</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div class="btn-action-container">
+                                    {% if res.status == 'PENDING' %}
+                                        <a href="{% url 'reservation:reserve_edit' res.id %}" class="btn-edit-res">
+                                            <i class="fas fa-edit"></i> 수정
+                                        </a>
+                                        <form action="{% url 'reservation:cancel_reservation' res.id %}" method="post">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn-cancel-res" onclick="return confirm('정말로 이 예약을 취소하시겠습니까?');">
+                                                <i class="fas fa-trash-alt"></i> 취소
+                                            </button>
+                                        </form>
+                                    {% elif res.status == 'APPROVED' %}
+                                        <form action="{% url 'reservation:cancel_reservation' res.id %}" method="post">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn-cancel-res" onclick="return confirm('이미 승인된 예약입니다. 정말로 취소하시겠습니까?');">
+                                                <i class="fas fa-trash-alt"></i> 취소
+                                            </button>
+                                        </form>
+                                    {% else %}
+                                        <span class="text-muted small">처리 완료</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="text-center" style="padding: 60px 0;">
+                <i class="fas fa-box-open" style="font-size: 50px; color: #cfd8dc; margin-bottom: 20px;"></i>
+                <h5 style="color: #546e7a; font-weight: 600;">아직 신청하신 예약 내역이 없습니다.</h5>
+                <p style="color: #90a4ae;">필요한 시설을 달력에서 확인하고 예약해 보세요!</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

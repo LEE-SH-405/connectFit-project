@@ -1,0 +1,77 @@
+{% extends "base/base.html" %}
+
+{% block title %}전 직원 근태 관리{% endblock %}
+
+{% block content %}
+<div style="padding: 30px;">
+    <h2 style="color: #37474f; margin-bottom: 20px;"><i class="fas fa-users-cog"></i> 전 직원 근태 관리 (HR/SUPER)</h2>
+    
+    <div style="background: white; border-radius: 12px; padding: 25px; box-shadow: 0 4px 15px rgba(0,0,0,0.05);">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; background: #f8f9fa; padding: 15px; border-radius: 8px;">
+            <form method="GET" style="display: flex; align-items: center; gap: 15px;">
+                <label style="font-weight: bold; color: #455a64;"><i class="fas fa-calendar-day"></i> 조회할 날짜 선택:</label>
+                <input type="date" name="date" value="{{ target_date }}" onchange="this.form.submit()" style="padding: 8px 12px; border: 1px solid #ccc; border-radius: 5px; font-family: inherit;">
+                <span style="color: #90a4ae; font-size: 13px;">(날짜를 변경하면 해당 일자의 데이터로 즉시 새로고침 됩니다.)</span>
+            </form>
+            
+            <form method="GET" action="{% url 'base:export_attendance_excel' %}">
+                <input type="hidden" name="date" value="{{ target_date }}">
+                <button type="submit" style="padding: 10px 20px; background-color: #217346; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: 0.2s;">
+                    <i class="fas fa-file-excel"></i> 엑셀 다운로드
+                </button>
+            </form>
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; text-align: center;">
+            <thead>
+                <tr style="border-bottom: 2px solid #0277bd; color: #01579b; background-color: #e1f5fe;">
+                    <th style="padding: 15px;">사원명</th>
+                    <th style="padding: 15px;">출근 시간</th>
+                    <th style="padding: 15px;">퇴근 시간</th>
+                    <th style="padding: 15px;">상태 변경 (병가/조퇴/연차)</th>
+                    <th style="padding: 15px;">비고 (특이사항)</th>
+                    <th style="padding: 15px;">수정/저장</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in attendance_list %}
+                <tr style="border-bottom: 1px solid #eee; transition: 0.2s;">
+                    <td style="padding: 15px; color: #333; font-weight: bold;">
+                        <i class="fas fa-user-circle" style="color: #90a4ae; margin-right: 5px;"></i>{{ item.user.username }}
+                    </td>
+                    
+                    <td style="padding: 15px; color: #0277bd;">{{ item.record.check_in|date:"H:i:s"|default:"-" }}</td>
+                    <td style="padding: 15px; color: #ff8f00;">{{ item.record.check_out|date:"H:i:s"|default:"-" }}</td>
+                    
+                    <td colspan="3" style="padding: 0;">
+                        <form method="POST" action="{% url 'base:admin_attendance_manage' %}" style="display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px;">
+                            {% csrf_token %}
+                            <input type="hidden" name="user_id" value="{{ item.user.id }}">
+                            <input type="hidden" name="target_date" value="{{ target_date }}">
+                            
+                            <select name="status" style="padding: 6px 10px; border-radius: 5px; border: 1px solid #b0bec5; outline: none; background: white; cursor: pointer;">
+                                {% for value, label in status_choices %}
+                                    <option value="{{ value }}" 
+                                        {% if item.record and item.record.status == value %}selected{% endif %}
+                                        {% if not item.record and value == 'ABSENT' %}selected{% endif %}
+                                    >
+                                        {{ label }}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                            
+                            <input type="text" name="note" value="{{ item.record.note|default:'' }}" placeholder="특이사항 메모" style="padding: 6px 10px; border-radius: 5px; border: 1px solid #b0bec5; outline: none; width: 200px;">
+                            
+                            <button type="submit" style="padding: 6px 15px; background-color: #4caf50; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; transition: 0.2s;">
+                                <i class="fas fa-save"></i> 저장
+                            </button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
