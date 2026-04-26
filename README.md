@@ -27,3 +27,4 @@
 * **로그인 전 접근:** 로그인 없이 보안 페이지(`/api/security/audit-logs/` 등) 접속 시, 상세 에러 대신 **통합 에러 화면(error.html)**으로 안전하게 튕겨내는지 확인.
 * **데이터 생성:** `docker compose exec web python manage.py seed_data` 실행 후 관리자 페이지에서 생성된 보안 로그 확인.
 * **셀프 승인 테스트:** 관리자 계정으로 본인이 생성한 ApprovalRequest를 승인 시도 시 차단 로직 작동 확인.
+* 
